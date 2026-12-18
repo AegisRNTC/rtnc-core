@@ -103,6 +103,26 @@ class WalletEncryptionTest(BitcoinTestFramework):
                 sig = self.nodes[0].signmessage(address, msg)
                 assert self.nodes[0].verifymessage(address, sig, msg)
 
+        self.log.info("Check encrypted wallet state across restart")
+        active_passphrase = passphrase2 if self.options.usecli else passphrase_with_nulls
+        self.nodes[0].walletpassphrase(active_passphrase, 60)
+        assert self.nodes[0].getwalletinfo()["unlocked_until"] > 0
+
+        self.restart_node(0)
+
+        assert_equal(self.nodes[0].getwalletinfo()["unlocked_until"], 0)
+        assert_raises_rpc_error(
+            -13, "Please enter the wallet passphrase with walletpassphrase first",
+            self.nodes[0].signmessage, address, msg)
+        assert self.nodes[0].verifymessage(address, sig, msg)
+        assert_raises_rpc_error(
+            -14, "wallet passphrase entered was incorrect",
+            self.nodes[0].walletpassphrase, passphrase, 10)
+        with WalletUnlock(self.nodes[0], active_passphrase):
+            restarted_sig = self.nodes[0].signmessage(address, msg)
+            assert self.nodes[0].verifymessage(address, restarted_sig, msg)
+        assert_equal(self.nodes[0].getwalletinfo()["unlocked_until"], 0)
+
         self.log.info("Test that wallets without private keys cannot be encrypted")
         self.nodes[0].createwallet(wallet_name="noprivs", disable_private_keys=True)
         noprivs_wallet = self.nodes[0].get_wallet_rpc("noprivs")
