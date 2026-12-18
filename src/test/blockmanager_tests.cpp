@@ -25,6 +25,91 @@ using node::MAX_BLOCKFILE_SIZE;
 // use BasicTestingSetup here for the data directory configuration, setup, and cleanup
 BOOST_FIXTURE_TEST_SUITE(blockmanager_tests, BasicTestingSetup)
 
+BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
+{
+    LOCK(::cs_main);
+    using DB = kernel::BlockTreeDB;
+    using Status = DB::IssuanceReadStatus;
+    const fs::path path = m_args.GetDataDirBase() / "rtnc-issuance-storage";
+
+    // Metadata-only storage fixture; this does not simulate block validation.
+    CBlockIndex parent;
+    parent.phashBlock = &uint256::ONE;
+    CBlockHeader header;
+    header.nVersion = 1;
+    header.hashPrevBlock = parent.GetBlockHash();
+    header.nTime = 2;
+    header.nBits = 0x207fffff;
+    const uint256 hash = header.GetHash();
+    CBlockIndex index{header};
+    index.phashBlock = &hash;
+    index.pprev = &parent;
+    index.nHeight = 1;
+    index.nStatus = BLOCK_VALID_SCRIPTS;
+
+    // Verified zero must survive persistence and remain distinct from missing.
+    const node::IssuanceRecord record{hash, parent.GetBlockHash(), 0};
+    CBlockHeader other_header{header};
+    other_header.nNonce = 1;
+    const uint256 other_hash = other_header.GetHash();
+    CBlockIndex other_index{other_header};
+    other_index.phashBlock = &other_hash;
+    other_index.pprev = &parent;
+    other_index.nHeight = 1;
+    other_index.nStatus = BLOCK_VALID_SCRIPTS;
+    const node::IssuanceRecord nonzero{other_hash, parent.GetBlockHash(), MAX_MONEY};
+    node::IssuanceRecord out;
+    {
+        DB db{{.path = path, .cache_bytes = 1 << 20, .wipe_data = true}};
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::MISSING);
+        BOOST_CHECK(!out.IsValid());
+        BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index, &other_index}, {record, nonzero}));
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::FOUND);
+        BOOST_CHECK_EQUAL(out.primary_issued, 0);
+
+        // Rejected metadata must not commit even other values in that batch.
+        index.nStatus = BLOCK_VALID_TREE;
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {record}));
+        index.nStatus = BLOCK_VALID_SCRIPTS;
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {record, record}));
+        const node::IssuanceRecord changed{hash, parent.GetBlockHash(), 1};
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {changed}));
+        // An identical repeat is allowed.
+        BOOST_CHECK(db.WriteBatchSync({}, 0, {&index}, {record}));
+        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, 1};
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {wrong}));
+        int last_file{-1};
+        BOOST_REQUIRE(db.ReadLastBlockFile(last_file));
+        BOOST_CHECK_EQUAL(last_file, 0);
+    }
+    {
+        DB db{{.path = path, .cache_bytes = 1 << 20}};
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::FOUND);
+        BOOST_CHECK_EQUAL(out.primary_issued, 0);
+        BOOST_CHECK(db.ReadIssuanceRecord(
+            other_hash, parent.GetBlockHash(), out) == Status::FOUND);
+        BOOST_CHECK_EQUAL(out.primary_issued, MAX_MONEY);
+        CDiskBlockIndex stored_index;
+        BOOST_REQUIRE(db.Read(std::make_pair(uint8_t{'b'}, hash), stored_index));
+        BOOST_CHECK(stored_index.ConstructBlockHash() == hash);
+
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, uint256{}, out) == Status::INVALID);
+        BOOST_CHECK(!out.IsValid());
+
+        // Deliberately bypass the API to inject corrupt disk data.
+        const auto key = std::make_pair(uint8_t{'I'}, hash);
+        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, 1};
+        BOOST_REQUIRE(db.Write(key, wrong));
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::INVALID);
+        BOOST_CHECK(!out.IsValid());
+        BOOST_REQUIRE(db.Write(key, uint32_t{2}));
+        // Corrupt records require explicit recovery, not silent replacement.
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {record}));
+        BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::INVALID);
+        BOOST_CHECK(!out.IsValid());
+    }
+}
+
 BOOST_AUTO_TEST_CASE(blockmanager_find_block_pos)
 {
     const auto params {CreateChainParams(ArgsManager{}, ChainType::MAIN)};

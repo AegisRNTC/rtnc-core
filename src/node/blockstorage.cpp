@@ -46,6 +46,7 @@
 namespace kernel {
 static constexpr uint8_t DB_BLOCK_FILES{'f'};
 static constexpr uint8_t DB_BLOCK_INDEX{'b'};
+static constexpr uint8_t DB_BLOCK_ISSUANCE{'I'};
 static constexpr uint8_t DB_FLAG{'F'};
 static constexpr uint8_t DB_REINDEX_FLAG{'R'};
 static constexpr uint8_t DB_LAST_BLOCK{'l'};
@@ -78,8 +79,33 @@ bool BlockTreeDB::ReadLastBlockFile(int& nFile)
     return Read(DB_LAST_BLOCK, nFile);
 }
 
-bool BlockTreeDB::WriteBatchSync(const std::vector<std::pair<int, const CBlockFileInfo*>>& fileInfo, int nLastFile, const std::vector<const CBlockIndex*>& blockinfo)
+bool BlockTreeDB::WriteBatchSync(const std::vector<std::pair<int, const CBlockFileInfo*>>& fileInfo, int nLastFile, const std::vector<const CBlockIndex*>& blockinfo, const std::vector<node::IssuanceRecord>& issuance_records)
 {
+    // Validate all supplied metadata before constructing or writing the batch.
+    if (!issuance_records.empty()) {
+        AssertLockHeld(::cs_main);
+        std::map<uint256, const CBlockIndex*> indices;
+        for (const auto* bi : blockinfo) {
+            if (!bi || !indices.emplace(bi->GetBlockHash(), bi).second) return false;
+        }
+        std::set<uint256> seen;
+        for (const auto& record : issuance_records) {
+            if (!record.IsValid() || !seen.insert(record.block_hash).second) return false;
+            const auto it = indices.find(record.block_hash);
+            if (it == indices.end()) return false;
+            const auto* bi = it->second;
+            const uint256 parent = bi->pprev ? bi->pprev->GetBlockHash() : uint256{};
+            if (!bi->IsValid(BLOCK_VALID_SCRIPTS) ||
+                !record.Matches(bi->GetBlockHash(), parent)) return false;
+            const auto key = std::make_pair(DB_BLOCK_ISSUANCE, record.block_hash);
+            if (Exists(key)) {
+                node::IssuanceRecord existing;
+                if (ReadIssuanceRecord(record.block_hash, parent, existing) !=
+                        IssuanceReadStatus::FOUND ||
+                    existing.primary_issued != record.primary_issued) return false;
+            }
+        }
+    }
     CDBBatch batch(*this);
     for (const auto& [file, info] : fileInfo) {
         batch.Write(std::make_pair(DB_BLOCK_FILES, file), *info);
@@ -88,7 +114,24 @@ bool BlockTreeDB::WriteBatchSync(const std::vector<std::pair<int, const CBlockFi
     for (const CBlockIndex* bi : blockinfo) {
         batch.Write(std::make_pair(DB_BLOCK_INDEX, bi->GetBlockHash()), CDiskBlockIndex{bi});
     }
+    for (const auto& record : issuance_records) {
+        batch.Write(std::make_pair(DB_BLOCK_ISSUANCE, record.block_hash), record);
+    }
     return WriteBatch(batch, true);
+}
+
+BlockTreeDB::IssuanceReadStatus BlockTreeDB::ReadIssuanceRecord(
+    const uint256& block, const uint256& parent, node::IssuanceRecord& out)
+{
+    out = node::IssuanceRecord{};
+    const auto key = std::make_pair(DB_BLOCK_ISSUANCE, block);
+    if (!Exists(key)) return IssuanceReadStatus::MISSING;
+    node::IssuanceRecord candidate;
+    if (!Read(key, candidate) || !candidate.Matches(block, parent)) {
+        return IssuanceReadStatus::INVALID;
+    }
+    out = candidate;
+    return IssuanceReadStatus::FOUND;
 }
 
 bool BlockTreeDB::WriteFlag(const std::string& name, bool fValue)

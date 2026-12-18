@@ -9,6 +9,7 @@
 #include <chain.h>
 #include <dbwrapper.h>
 #include <flatfile.h>
+#include <node/issuance_record.h>
 #include <kernel/blockmanager_opts.h>
 #include <kernel/chainparams.h>
 #include <kernel/cs_main.h>
@@ -52,7 +53,10 @@ class BlockTreeDB : public CDBWrapper
 {
 public:
     using CDBWrapper::CDBWrapper;
-    bool WriteBatchSync(const std::vector<std::pair<int, const CBlockFileInfo*>>& fileInfo, int nLastFile, const std::vector<const CBlockIndex*>& blockinfo);
+    enum class IssuanceReadStatus { MISSING, INVALID, FOUND };
+    IssuanceReadStatus ReadIssuanceRecord(
+        const uint256& block, const uint256& parent, node::IssuanceRecord& out);
+    bool WriteBatchSync(const std::vector<std::pair<int, const CBlockFileInfo*>>& fileInfo, int nLastFile, const std::vector<const CBlockIndex*>& blockinfo, const std::vector<node::IssuanceRecord>& issuance_records = {});
     bool ReadBlockFileInfo(int nFile, CBlockFileInfo& info);
     bool ReadLastBlockFile(int& nFile);
     bool WriteReindexing(bool fReindexing);
