@@ -456,7 +456,7 @@ BOOST_AUTO_TEST_CASE(util_ParseMoney)
     BOOST_CHECK_EQUAL(ParseMoney(" 0.00000001").value(), COIN/100000000);
 
     // Parsing amount that cannot be represented should fail
-    BOOST_CHECK(!ParseMoney("100000000.00"));
+    BOOST_CHECK(!ParseMoney("10000000000.00000001"));
     BOOST_CHECK(!ParseMoney("0.000000001"));
 
     // Parsing empty string should fail
@@ -487,6 +487,31 @@ BOOST_AUTO_TEST_CASE(util_ParseMoney)
     BOOST_CHECK(!ParseMoney("\0-1"s));
     BOOST_CHECK(!ParseMoney(STRING_WITH_EMBEDDED_NULL_CHAR));
     BOOST_CHECK(!ParseMoney("1\0"s));
+}
+
+BOOST_AUTO_TEST_CASE(rtnc_money_parsing_boundaries)
+{
+    BOOST_CHECK_EQUAL(FormatMoney(MAX_MONEY), "10000000000.00");
+    BOOST_CHECK_EQUAL(FormatMoney(MAX_MONEY - 1), "9999999999.99999999");
+
+    const CAmount values[] = {
+        0, 1, 21'000'000LL * COIN + 1,
+        100'000'000LL * COIN, MAX_MONEY - 1, MAX_MONEY,
+    };
+    for (const auto value : values) {
+        const auto parsed = ParseMoney(FormatMoney(value));
+        BOOST_REQUIRE(parsed.has_value());
+        BOOST_CHECK_EQUAL(*parsed, value);
+    }
+
+    const auto exact = ParseMoney("10000000000");
+    BOOST_REQUIRE(exact.has_value());
+    BOOST_CHECK_EQUAL(*exact, MAX_MONEY);
+    BOOST_CHECK(!ParseMoney("10000000001"));
+    BOOST_CHECK(!ParseMoney("10000000000.00000001"));
+    BOOST_CHECK(!ParseMoney("92233720368.54775807"));
+    BOOST_CHECK(!ParseMoney("999999999999999999999999999999999999"));
+    BOOST_CHECK(!ParseMoney("10000000000.000000001"));
 }
 
 BOOST_AUTO_TEST_CASE(util_IsHex)

@@ -2,9 +2,15 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+#include <compressor.h>
 #include <consensus/amount.h>
+#include <consensus/tx_check.h>
+#include <consensus/validation.h>
+#include <primitives/transaction.h>
+#include <script/script.h>
 #include <policy/feerate.h>
 
+#include <initializer_list>
 #include <limits>
 
 #include <boost/test/unit_test.hpp>
@@ -140,6 +146,87 @@ BOOST_AUTO_TEST_CASE(ToStringTest)
     BOOST_CHECK_EQUAL(feeRate.ToString(), "0.00000001 BTC/kvB");
     BOOST_CHECK_EQUAL(feeRate.ToString(FeeEstimateMode::BTC_KVB), "0.00000001 BTC/kvB");
     BOOST_CHECK_EQUAL(feeRate.ToString(FeeEstimateMode::SAT_VB), "0.001 sat/vB");
+}
+
+
+BOOST_AUTO_TEST_CASE(rtnc_amount_boundaries)
+{
+    static_assert(COIN == 100'000'000);
+    static_assert(MAX_MONEY == 1'000'000'000'000'000'000LL);
+    static_assert(MAX_MONEY <= std::numeric_limits<CAmount>::max() / 2);
+
+    BOOST_CHECK(MoneyRange(21'000'001LL * COIN));
+    BOOST_CHECK(MoneyRange(MAX_MONEY - 1));
+    BOOST_CHECK(MoneyRange(MAX_MONEY));
+    BOOST_CHECK(!MoneyRange(MAX_MONEY + 1));
+    BOOST_CHECK(!MoneyRange(-1));
+    BOOST_CHECK(!MoneyRange(std::numeric_limits<CAmount>::min()));
+    BOOST_CHECK(!MoneyRange(std::numeric_limits<CAmount>::max()));
+}
+
+BOOST_AUTO_TEST_CASE(rtnc_transaction_amount_boundaries)
+{
+    const auto check = [](std::initializer_list<CAmount> amounts,
+                          bool valid, const char* reason) {
+        CMutableTransaction tx;
+        tx.vin.resize(1);
+        tx.vin[0].scriptSig = CScript{} << OP_0 << OP_0;
+        for (const auto amount : amounts) {
+            tx.vout.emplace_back(amount, CScript{} << OP_TRUE);
+        }
+        TxValidationState state;
+        BOOST_CHECK_EQUAL(CheckTransaction(CTransaction{tx}, state), valid);
+        BOOST_CHECK_EQUAL(state.GetRejectReason(), reason);
+    };
+
+    // Context-free checks only: these do not authorize coinbase issuance.
+    check({21'000'000LL * COIN + 1}, true, "");
+    check({21'000'000LL * COIN, 256}, true, "");
+    check({MAX_MONEY}, true, "");
+    check({MAX_MONEY - 1, 1}, true, "");
+    check({MAX_MONEY / 2, MAX_MONEY / 2}, true, "");
+    check({MAX_MONEY + 1}, false, "bad-txns-vout-toolarge");
+    check({-1}, false, "bad-txns-vout-negative");
+    check({MAX_MONEY, 1}, false, "bad-txns-txouttotal-toolarge");
+    check({MAX_MONEY, MAX_MONEY}, false, "bad-txns-txouttotal-toolarge");
+}
+
+BOOST_AUTO_TEST_CASE(rtnc_large_amount_compression)
+{
+    // Reference values computed with unlimited-size integer arithmetic.
+    const struct {
+        uint64_t amount;
+        uint64_t compressed;
+    } vectors[] = {
+        {0ULL, 0ULL},
+        {1ULL, 1ULL},
+        {100000000ULL, 9ULL},
+        {2100000000000000ULL, 21000000ULL},
+        {999999999999999990ULL, 899999999999999992ULL},
+        {999999999999999999ULL, 8999999999999999991ULL},
+        {1000000000000000000ULL, 10000000000ULL},
+    };
+    for (const auto& vector : vectors) {
+        BOOST_CHECK_EQUAL(CompressAmount(vector.amount), vector.compressed);
+        BOOST_CHECK_EQUAL(DecompressAmount(vector.compressed), vector.amount);
+    }
+    for (CAmount value = MAX_MONEY - 4096; value <= MAX_MONEY; ++value) {
+        BOOST_CHECK_EQUAL(
+            DecompressAmount(CompressAmount(static_cast<uint64_t>(value))),
+            static_cast<uint64_t>(value));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(rtnc_large_fee_arithmetic)
+{
+    const CFeeRate rate{MAX_MONEY, 2'000'000'000};
+    BOOST_CHECK_EQUAL(rate.GetFee(2'000'000'000), MAX_MONEY);
+    BOOST_CHECK_EQUAL(rate.GetFeePerK(), 500'000'000'000LL);
+    BOOST_CHECK(rate > CFeeRate(MAX_MONEY - 1, 2'000'000'000));
+    BOOST_CHECK_EQUAL(CFeeRate(MAX_MONEY, 3).GetFee(1),
+                      333'333'333'333'333'334LL);
+    BOOST_CHECK_EQUAL(CFeeRate(MAX_MONEY - 1, 1000).GetFee(1),
+                      1'000'000'000'000'000LL);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

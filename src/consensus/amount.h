@@ -8,22 +8,18 @@
 
 #include <cstdint>
 
-/** Amount in satoshis (Can be negative) */
+/** Amount in RTNC atomic units (can be negative). */
 typedef int64_t CAmount;
 
-/** The amount of satoshis in one BTC. */
+/** Number of atomic units in one RTNC. */
 static constexpr CAmount COIN = 100000000;
 
-/** No amount larger than this (in satoshi) is valid.
- *
- * Note that this constant is *not* the total money supply, which in Bitcoin
- * currently happens to be less than 21,000,000 BTC for various reasons, but
- * rather a sanity check. As this sanity check is used by consensus-critical
- * validation code, the exact value of the MAX_MONEY constant is consensus
- * critical; in unusual circumstances like a(nother) overflow bug that allowed
- * for the creation of coins out of thin air modification could lead to a fork.
- * */
-static constexpr CAmount MAX_MONEY = 21000000 * COIN;
+/**
+ * Consensus-critical upper bound for individual amounts and transaction totals.
+ * This range check does not independently enforce aggregate outstanding supply
+ * or cumulative primary issuance; those require separate consensus rules.
+ */
+static constexpr CAmount MAX_MONEY = 10'000'000'000LL * COIN;
 inline bool MoneyRange(const CAmount& nValue) { return (nValue >= 0 && nValue <= MAX_MONEY); }
 
 #endif // BITCOIN_CONSENSUS_AMOUNT_H

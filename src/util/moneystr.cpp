@@ -77,16 +77,24 @@ std::optional<CAmount> ParseMoney(const std::string& money_string)
     if (*p) {
         return std::nullopt;
     }
-    if (strWhole.size() > 10) // guard against 63 bit overflow
+    if (nUnits < 0 || nUnits >= COIN)
         return std::nullopt;
-    if (nUnits < 0 || nUnits > COIN)
-        return std::nullopt;
-    int64_t nWhole = LocaleIndependentAtoi<int64_t>(strWhole);
-    CAmount value = nWhole * COIN + nUnits;
 
-    if (!MoneyRange(value)) {
-        return std::nullopt;
+    // Check the whole-coin range before multiplication or addition.
+    constexpr CAmount max_whole = MAX_MONEY / COIN;
+    CAmount nWhole{0};
+    for (const char c : strWhole) {
+        const int digit = c - '0';
+        if (nWhole > max_whole / 10 ||
+            (nWhole == max_whole / 10 && digit > max_whole % 10)) {
+            return std::nullopt;
+        }
+        nWhole = nWhole * 10 + digit;
     }
 
-    return value;
+    const CAmount whole_units = nWhole * COIN;
+    if (nUnits > MAX_MONEY - whole_units) {
+        return std::nullopt;
+    }
+    return whole_units + nUnits;
 }
