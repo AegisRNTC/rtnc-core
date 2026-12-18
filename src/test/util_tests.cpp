@@ -1477,11 +1477,34 @@ BOOST_AUTO_TEST_CASE(message_sign)
     BOOST_CHECK_MESSAGE(MessageSign(privkey, message, generated_signature),
         "Sign with a valid private key");
 
-    BOOST_CHECK_EQUAL(expected_signature, generated_signature);
+    // Independently calculated SHA256d of the length-prefixed RTNC
+    // domain and "Trust no one", expressed in uint256 display order.
+    const uint256 expected_hash{
+        "24561f88337f1fa7504e6285f68a8329df1f5e20636d03f1a052403dabd97aeb"};
+    BOOST_CHECK_EQUAL(MESSAGE_MAGIC, "RTNC Signed Message:\n");
+    BOOST_CHECK_EQUAL(MessageHash(message), expected_hash);
+
+    std::vector<unsigned char> expected_bytes;
+    BOOST_REQUIRE(privkey.SignCompact(expected_hash, expected_bytes));
+    BOOST_CHECK_EQUAL(EncodeBase64(expected_bytes), generated_signature);
+
+    // The inherited fixed signature belongs to the Bitcoin domain.
+    BOOST_CHECK_NE(expected_signature, generated_signature);
+    const std::string address = "RTTben2LYCjh49NdJQ9tjGU65K9pS6kz3Cc";
+    BOOST_CHECK_EQUAL(
+        MessageVerify(address, generated_signature, message),
+        MessageVerificationResult::OK);
+    BOOST_CHECK_EQUAL(
+        MessageVerify(address, generated_signature, "Changed message"),
+        MessageVerificationResult::ERR_NOT_SIGNED);
+    BOOST_CHECK_EQUAL(
+        MessageVerify(address, expected_signature, message),
+        MessageVerificationResult::ERR_NOT_SIGNED);
 }
 
 BOOST_AUTO_TEST_CASE(message_verify)
 {
+    // Fixed Bitcoin-domain signatures must not verify as RTNC messages.
 
     BOOST_CHECK_EQUAL(
         MessageVerify(
@@ -1530,14 +1553,14 @@ BOOST_AUTO_TEST_CASE(message_verify)
             "RTTben2LYCjh49NdJQ9tjGU65K9pS6kz3Cc",
             "IPojfrX2dfPnH26UegfbGQQLrdK844DlHq5157/P6h57WyuS/Qsl+h/WSVGDF4MUi4rWSswW38oimDYfNNUBUOk=",
             "Trust no one"),
-        MessageVerificationResult::OK);
+        MessageVerificationResult::ERR_NOT_SIGNED);
 
     BOOST_CHECK_EQUAL(
         MessageVerify(
             "RTPQqQZcGb4wXBg6JUhEPipri3vfncQG6EY",
             "IIcaIENoYW5jZWxsb3Igb24gYnJpbmsgb2Ygc2Vjb25kIGJhaWxvdXQgZm9yIGJhbmtzIAaHRtbCeDZINyavx14=",
             "Trust me"),
-        MessageVerificationResult::OK);
+        MessageVerificationResult::ERR_NOT_SIGNED);
 }
 
 BOOST_AUTO_TEST_CASE(message_hash)
