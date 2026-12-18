@@ -7,6 +7,7 @@
 #define BITCOIN_CHAIN_H
 
 #include <arith_uint256.h>
+#include <consensus/amount.h>
 #include <consensus/params.h>
 #include <flatfile.h>
 #include <kernel/cs_main.h>
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -174,6 +176,11 @@ public:
     //! to the genesis block or an assumeutxo snapshot block have reached the
     //! VALID_TRANSACTIONS level.
     uint64_t m_chain_tx_count{0};
+
+    //! Loaded disk metadata, not a consensus-verified issuance total.
+    //! Missing is unknown. This field must not drive reward calculations.
+    std::optional<CAmount> m_stored_primary_issued{};
+
 
     //! Verification status of this block. See enum BlockStatus
     //!

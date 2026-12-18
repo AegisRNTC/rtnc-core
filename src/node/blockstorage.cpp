@@ -177,6 +177,24 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 pindexNew->nStatus        = diskindex.nStatus;
                 pindexNew->nTx            = diskindex.nTx;
 
+                pindexNew->m_stored_primary_issued.reset();
+                node::IssuanceRecord stored;
+                const auto issuance_status = ReadIssuanceRecord(
+                    pindexNew->GetBlockHash(), diskindex.hashPrev, stored);
+                if (issuance_status == IssuanceReadStatus::INVALID) {
+                    LogError("%s: invalid RTNC issuance record\n", __func__);
+                    return false;
+                }
+                if (issuance_status == IssuanceReadStatus::FOUND) {
+                    if (!pindexNew->IsValid(BLOCK_VALID_SCRIPTS) ||
+                        (pindexNew->GetBlockHash() == consensusParams.hashGenesisBlock &&
+                         stored.primary_issued != 0)) {
+                        LogError("%s: inconsistent RTNC issuance metadata\n", __func__);
+                        return false;
+                    }
+                    pindexNew->m_stored_primary_issued = stored.primary_issued;
+                }
+
                 if (!CheckProofOfWork(pindexNew->GetBlockHash(), pindexNew->nBits, consensusParams)) {
                     LogError("%s: CheckProofOfWork failed: %s\n", __func__, pindexNew->ToString());
                     return false;

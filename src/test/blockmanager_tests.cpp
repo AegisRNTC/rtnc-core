@@ -110,6 +110,68 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
     }
 }
 
+BOOST_AUTO_TEST_CASE(rtnc_issuance_index_loading)
+{
+    LOCK(::cs_main);
+    const auto params = CreateChainParams(ArgsManager{}, ChainType::REGTEST);
+    const auto& genesis = params->GenesisBlock();
+    const uint256 hash = genesis.GetHash();
+    CBlockIndex index{genesis.GetBlockHeader()};
+    index.phashBlock = &hash;
+    index.nStatus = BLOCK_VALID_SCRIPTS;
+    index.nTx = 1;
+
+    kernel::BlockTreeDB db{{
+        .path = m_args.GetDataDirBase() / "rtnc-issuance-loading",
+        .cache_bytes = 1 << 20,
+        .wipe_data = true,
+    }};
+    std::map<uint256, CBlockIndex> loaded;
+    const auto insert = [&](const uint256& key) -> CBlockIndex* {
+        if (key.IsNull()) return nullptr;
+        auto [it, inserted] = loaded.try_emplace(key);
+        it->second.phashBlock = &it->first;
+        return &it->second;
+    };
+    const auto load = [&]() {
+        return db.LoadBlockIndexGuts(
+            params->GetConsensus(), insert, *Assert(m_node.shutdown_signal));
+    };
+    const auto key = std::make_pair(uint8_t{'I'}, hash);
+    const node::IssuanceRecord zero{hash, uint256{}, 0};
+
+    BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
+    BOOST_REQUIRE(load());
+    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+
+    BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}, {zero}));
+    BOOST_REQUIRE(load());
+    BOOST_REQUIRE(loaded.at(hash).m_stored_primary_issued.has_value());
+    BOOST_CHECK_EQUAL(*loaded.at(hash).m_stored_primary_issued, 0);
+
+    // Deliberately inject disk corruption and inconsistent metadata.
+    BOOST_REQUIRE(db.Write(key, uint32_t{2}));
+    BOOST_CHECK(!load());
+    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+
+    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256::ONE, 0}));
+    BOOST_CHECK(!load());
+    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256{}, 1}));
+    BOOST_CHECK(!load());
+
+    BOOST_REQUIRE(db.Write(key, zero));
+    index.nStatus = BLOCK_VALID_TREE;
+    BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
+    BOOST_CHECK(!load());
+
+    index.nStatus = BLOCK_VALID_SCRIPTS;
+    BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
+    BOOST_REQUIRE(db.Erase(key));
+    loaded.at(hash).m_stored_primary_issued = MAX_MONEY;
+    BOOST_REQUIRE(load());
+    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+}
+
 BOOST_AUTO_TEST_CASE(blockmanager_find_block_pos)
 {
     const auto params {CreateChainParams(ArgsManager{}, ChainType::MAIN)};
