@@ -8,10 +8,12 @@ import time
 import subprocess
 
 from test_framework.messages import hash256
+from test_framework.address import base58_to_byte, byte_to_base58
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import (
     assert_raises_rpc_error,
     assert_equal,
+    wallet_importprivkey,
 )
 from test_framework.wallet_util import WalletUnlock
 
@@ -20,9 +22,23 @@ class WalletEncryptionTest(BitcoinTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 1
+        self.extra_args = [["-conf=bitcoin.conf"]]
 
     def skip_test_if_missing_module(self):
         self.skip_if_no_wallet()
+
+    def init_wallet(self, *, node):
+        # Preserve the deterministic key's secret and compression marker.
+        # Only its Base58Check network prefix changes for RTNC regtest.
+        n = self.nodes[node]
+        payload, version = base58_to_byte(n.get_deterministic_priv_key().key)
+        assert version == 239
+        assert len(payload) == 33 and payload[-1] == 1
+        rtnc_key = byte_to_base58(b"\x84" + payload, 0x52)
+        n.createwallet(wallet_name=self.default_wallet_name, load_on_startup=True)
+        wallet_importprivkey(
+            n.get_wallet_rpc(self.default_wallet_name),
+            rtnc_key, 0, label="coinbase")
 
     def run_test(self):
         passphrase = "WalletPassphrase"
