@@ -4,6 +4,7 @@
 
 #include <compressor.h>
 #include <consensus/amount.h>
+#include <consensus/issuance.h>
 #include <consensus/tx_check.h>
 #include <consensus/validation.h>
 #include <primitives/transaction.h>
@@ -227,6 +228,55 @@ BOOST_AUTO_TEST_CASE(rtnc_large_fee_arithmetic)
                       333'333'333'333'333'334LL);
     BOOST_CHECK_EQUAL(CFeeRate(MAX_MONEY - 1, 1000).GetFee(1),
                       1'000'000'000'000'000LL);
+}
+
+
+BOOST_AUTO_TEST_CASE(rtnc_primary_issuance_accounting)
+{
+    using Consensus::NextPrimaryIssuance;
+    const CAmount parent = 100 * COIN;
+    const CAmount subsidy = 50 * COIN;
+    const CAmount fees = 3 * COIN;
+    const CAmount reward = 53 * COIN;
+
+    const auto next = NextPrimaryIssuance(parent, subsidy, fees, reward);
+    BOOST_REQUIRE(next.has_value());
+    BOOST_CHECK_EQUAL(*next, 150 * COIN);
+
+    // Even a one-atomic-unit discrepancy is invalid.
+    BOOST_CHECK(!NextPrimaryIssuance(parent, subsidy, fees, reward - 1));
+    BOOST_CHECK(!NextPrimaryIssuance(parent, subsidy, fees, reward + 1));
+
+    const auto final_unit = NextPrimaryIssuance(MAX_MONEY - 1, 1, 0, 1);
+    BOOST_REQUIRE(final_unit.has_value());
+    BOOST_CHECK_EQUAL(*final_unit, MAX_MONEY);
+    BOOST_CHECK(!NextPrimaryIssuance(MAX_MONEY, 1, 0, 1));
+
+    // Fee-only blocks do not increase primary issuance.
+    const auto fee_only = NextPrimaryIssuance(MAX_MONEY, 0, COIN, COIN);
+    BOOST_REQUIRE(fee_only.has_value());
+    BOOST_CHECK_EQUAL(*fee_only, MAX_MONEY);
+
+    BOOST_CHECK(!NextPrimaryIssuance(-1, 0, 0, 0));
+    BOOST_CHECK(!NextPrimaryIssuance(MAX_MONEY + 1, 0, 0, 0));
+    BOOST_CHECK(!NextPrimaryIssuance(0, -1, 0, 0));
+    BOOST_CHECK(!NextPrimaryIssuance(0, 0, -1, 0));
+    BOOST_CHECK(!NextPrimaryIssuance(0, 0, 0, -1));
+    BOOST_CHECK(!NextPrimaryIssuance(0, 0, 0, MAX_MONEY + 1));
+    BOOST_CHECK(!NextPrimaryIssuance(0, 1, MAX_MONEY, MAX_MONEY));
+    BOOST_CHECK(!NextPrimaryIssuance(
+        std::numeric_limits<CAmount>::max(), 1, 0, 1));
+    BOOST_CHECK(!NextPrimaryIssuance(
+        0, std::numeric_limits<CAmount>::max(), 0, 0));
+
+    // Independent candidate branches derive from the same unchanged parent.
+    const auto branch_a = NextPrimaryIssuance(parent, 20 * COIN, 0, 20 * COIN);
+    const auto branch_b = NextPrimaryIssuance(parent, 40 * COIN, 0, 40 * COIN);
+    BOOST_REQUIRE(branch_a.has_value());
+    BOOST_REQUIRE(branch_b.has_value());
+    BOOST_CHECK_EQUAL(*branch_a, 120 * COIN);
+    BOOST_CHECK_EQUAL(*branch_b, 140 * COIN);
+    BOOST_CHECK_EQUAL(parent, 100 * COIN);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
