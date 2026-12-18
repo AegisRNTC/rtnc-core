@@ -125,6 +125,7 @@ class TestNode():
         # spam debug.log.
         self.args = self.binaries.node_argv(need_ipc=ipcbind) + [
             f"-datadir={self.datadir_path}",
+            f"-conf={self.bitcoinconf}",
             "-logtimemicros",
             "-debug",
             "-debugexclude=libevent",
@@ -197,18 +198,18 @@ class TestNode():
     AddressKeyPair = collections.namedtuple('AddressKeyPair', ['address', 'key'])
     PRIV_KEYS = [
             # address , privkey
-            AddressKeyPair('mjTkW3DjgyZck4KbiRusZsqTgaYTxdSz6z', 'cVpF924EspNh8KjYsfhgY96mmxvT6DgdWiTYMtMjuM74hJaU5psW'),
-            AddressKeyPair('msX6jQXvxiNhx3Q62PKeLPrhrqZQdSimTg', 'cUxsWyKyZ9MAQTaAhUQWJmBbSvHMwSmuv59KgxQV7oZQU3PXN3KE'),
-            AddressKeyPair('mnonCMyH9TmAsSj3M59DsbH8H63U3RKoFP', 'cTrh7dkEAeJd6b3MRX9bZK8eRmNqVCMH3LSUkE3dSFDyzjU38QxK'),
-            AddressKeyPair('mqJupas8Dt2uestQDvV2NH3RU8uZh2dqQR', 'cVuKKa7gbehEQvVq717hYcbE9Dqmq7KEBKqWgWrYBa2CKKrhtRim'),
-            AddressKeyPair('msYac7Rvd5ywm6pEmkjyxhbCDKqWsVeYws', 'cQDCBuKcjanpXDpCqacNSjYfxeQj8G6CAtH1Dsk3cXyqLNC4RPuh'),
-            AddressKeyPair('n2rnuUnwLgXqf9kk2kjvVm8R5BZK1yxQBi', 'cQakmfPSLSqKHyMFGwAqKHgWUiofJCagVGhiB4KCainaeCSxeyYq'),
-            AddressKeyPair('myzuPxRwsf3vvGzEuzPfK9Nf2RfwauwYe6', 'cQMpDLJwA8DBe9NcQbdoSb1BhmFxVjWD5gRyrLZCtpuF9Zi3a9RK'),
-            AddressKeyPair('mumwTaMtbxEPUswmLBBN3vM9oGRtGBrys8', 'cSXmRKXVcoouhNNVpcNKFfxsTsToY5pvB9DVsFksF1ENunTzRKsy'),
-            AddressKeyPair('mpV7aGShMkJCZgbW7F6iZgrvuPHjZjH9qg', 'cSoXt6tm3pqy43UMabY6eUTmR3eSUYFtB2iNQDGgb3VUnRsQys2k'),
-            AddressKeyPair('mq4fBNdckGtvY2mijd9am7DRsbRB4KjUkf', 'cN55daf1HotwBAgAKWVgDcoppmUNDtQSfb7XLutTLeAgVc3u8hik'),
-            AddressKeyPair('mpFAHDjX7KregM3rVotdXzQmkbwtbQEnZ6', 'cT7qK7g1wkYEMvKowd2ZrX1E5f6JQ7TM246UfqbCiyF7kZhorpX3'),
-            AddressKeyPair('mzRe8QZMfGi58KyWCse2exxEFry2sfF2Y7', 'cPiRWE8KMjTRxH1MWkPerhfoHFn5iHPWVK5aPqjW8NxmdwenFinJ'),
+            AddressKeyPair('rRDRGjTHvFxoKHKy3LDUdq4Ptwj8q45X6i9', 'vsyiE6Yhm6QTBHgLUv9AkB4uoSTmEuvjsNBVdgtAyd46zGa12brhj'),
+            AddressKeyPair('rRMUcxpc7XhcQVK3XeAtQbaR97z9meeG8K6', 'vsxrrUVyVmjReZpB6jwsZwgzd7R89m9q9mYBR1xDiqWZL3JimMigB'),
+            AddressKeyPair('rRGmJRn3TiSzsQiNUxrhz8mqZYEdqCg7Doh', 'vswkg5APkPEP7FweHTzcfCEwg6GDdJuQWtoUa5Drs9xDuZzsR1xpF'),
+            AddressKeyPair('rRKGS3zwJnsGcC9Xqqi3ndTbrjHVvkh8ymQ', 'vsyoJH6mCpEmiaH6m9UamBYQFoigZepNU2nsc1WfmuH27tbLAgq1c'),
+            AddressKeyPair('rRMW6qXW7C5DeJNTgPYJkDt9dUURt161ARr', 'vst7B9Ry8xAsJgaR8t45S5fMhd9FWwy9S2MK6YsZHLEykudZCVBYi'),
+            AddressKeyPair('rRWpK8ts7ufmYCRQBeYJgkwgrLL9gAbdDiP', 'vstUjjC2xZ2uoTKxBKQdtxDVY9DeT7udvLjjoW48SJRnWDTwSxMuE'),
+            AddressKeyPair('rRTxRdNW8SeHdTYdgXmxRaKw6HaGJaSiQpg', 'vstFoArxTNiHfoVyYT56s5WpDNG6kKSZSw9U5BLNScXuAiq7dBqZU'),
+            AddressKeyPair('rRPjTgzS5AwU629bCwxk8K6ub4R2FLkP9Up', 'vsvRkNrB1qPtPriyRs5qNtbmu8NJbMntA2cFbCFa6xiEJV3sLTbko'),
+            AddressKeyPair('rRJSdogWsvjXu6xEwj2fUpsRNAXt6gpibR1', 'vsvhWqdYHGQvTDQ5Hd51AHQGo5YVEJFK82VkTjD5vJkVQMhKb3ZGZ'),
+            AddressKeyPair('rRK2BQnhoKG8d5JRAMQiM2Hms8k1Y5dKeh7', 'vsqy4b7JXWPyRLXH6MyxjrYcrVGKA3bTgX49cfuhh4MAc4sT9r6Uc'),
+            AddressKeyPair('rRJCgWdohgK6MDchJ7bTPoAyD1kYFexxeuG', 'vsw1pGeKYALciXGvjz6VdVSpFk9w6DpWasX8ZzqQSSgF3Kq7cXeCo'),
+            AddressKeyPair('rRUPAMpdYEFwmfbcwpfCnv9WfX1ZPstwiVy', 'vsscQTkmqaKXv7dcHZDriVdUpwkcsXzSkLn7fiqYjr5xhDD8SJa1F'),
     ]
 
     def get_deterministic_priv_key(self):
@@ -949,7 +950,10 @@ class TestNodeCLI():
         """Run bitcoin-cli command. Deserializes returned string as python object."""
         pos_args = [arg_to_cli(arg) for arg in args]
         named_args = [key + "=" + arg_to_cli(value) for (key, value) in kwargs.items() if value is not None]
-        p_args = self.binaries.rpc_argv() + [f"-datadir={self.datadir}"] + self.options
+        p_args = self.binaries.rpc_argv() + [
+            f"-datadir={self.datadir}",
+            f"-conf={self.datadir / 'bitcoin.conf'}",
+        ] + self.options
         if named_args:
             p_args += ["-named"]
         base_arg_pos = len(p_args)

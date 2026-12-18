@@ -293,10 +293,11 @@ class BitcoinTestFramework(metaclass=BitcoinTestMetaClass):
         # Set paths to bitcoin core binaries allowing overrides with environment
         # variables.
         for binary, env_variable_name in binaries.items():
+            default_binary = {"bitcoind": "rtncd", "bitcoin-cli": "rtnc-cli"}.get(binary, binary)
             default_filename = os.path.join(
                 self.config["environment"]["BUILDDIR"],
                 "bin",
-                binary + self.config["environment"]["EXEEXT"],
+                default_binary + self.config["environment"]["EXEEXT"],
             )
             setattr(paths, env_variable_name.lower(), os.getenv(env_variable_name, default=default_filename))
         # BITCOIN_CMD environment variable can be specified to invoke bitcoin
