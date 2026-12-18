@@ -141,11 +141,18 @@ BOOST_AUTO_TEST_CASE(test_assumeutxo)
         BOOST_CHECK(!out);
     }
 
-    const auto out110 = *params->AssumeutxoForHeight(110);
+    const auto snapshot110 = params->AssumeutxoForHeight(110);
+    BOOST_REQUIRE(snapshot110.has_value());
+    const auto& out110 = *snapshot110;
     BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
     BOOST_CHECK_EQUAL(out110.m_chain_tx_count, 111U);
 
-    const auto out110_2 = *params->AssumeutxoForBlockhash(uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"});
+    BOOST_CHECK(!params->AssumeutxoForBlockhash(uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"}).has_value());
+
+    const auto snapshot110_by_hash = params->AssumeutxoForBlockhash(
+        uint256{"07340b186fd8ee2a89129d7c5fdd2ac546f19575885f0a1ebacedf540ff8ba72"});
+    BOOST_REQUIRE(snapshot110_by_hash.has_value());
+    const auto& out110_2 = *snapshot110_by_hash;
     BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
     BOOST_CHECK_EQUAL(out110_2.m_chain_tx_count, 111U);
 }

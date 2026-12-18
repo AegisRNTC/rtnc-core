@@ -47,9 +47,9 @@ std::unique_ptr<CBaseChainParams> CreateBaseChainParams(const ChainType chain)
     case ChainType::TESTNET4:
         return std::make_unique<CBaseChainParams>("testnet4", 49443);
     case ChainType::SIGNET:
-        return std::make_unique<CBaseChainParams>("signet", 39343);
+        return std::make_unique<CBaseChainParams>("signet", 39342);
     case ChainType::REGTEST:
-        return std::make_unique<CBaseChainParams>("regtest", 18443);
+        return std::make_unique<CBaseChainParams>("regtest", 29447);
     }
     assert(false);
 }

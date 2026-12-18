@@ -767,6 +767,17 @@ BOOST_AUTO_TEST_CASE(CreateNewBlock_validity)
             block.hashMerkleRoot = BlockMerkleRoot(block);
             block.nNonce = bi.nonce;
         }
+        // Solve the RTNC block using its actual proof-of-work target.
+        const auto& consensus =
+            Assert(m_node.chainman)->GetParams().GetConsensus();
+
+        while (!CheckProofOfWork(block.GetHash(), block.nBits, consensus)) {
+            ++block.nNonce;
+            if (block.nNonce == bi.nonce) {
+                BOOST_FAIL("RTNC test block exhausted its nonce space");
+            }
+        }
+
         std::shared_ptr<const CBlock> shared_pblock = std::make_shared<const CBlock>(block);
         // Alternate calls between Chainman's ProcessNewBlock and submitSolution
         // via the Mining interface. The former is used by net_processing as well

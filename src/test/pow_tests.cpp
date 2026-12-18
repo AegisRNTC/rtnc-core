@@ -41,9 +41,18 @@ BOOST_AUTO_TEST_CASE(get_next_work_pow_limit)
     pindexLast.nHeight = 2015;
     pindexLast.nTime = 1233061996;  // Block #2015
     pindexLast.nBits = 0x1d00ffff;
+    auto historical_consensus = chainParams->GetConsensus();
+    historical_consensus.powLimit = uint256{"00000000ffff0000000000000000000000000000000000000000000000000000"};
+
     unsigned int expected_nbits = 0x1d00ffffU;
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, chainParams->GetConsensus()), expected_nbits);
-    BOOST_CHECK(PermittedDifficultyTransition(chainParams->GetConsensus(), pindexLast.nHeight+1, pindexLast.nBits, expected_nbits));
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, historical_consensus), expected_nbits);
+    BOOST_CHECK(PermittedDifficultyTransition(historical_consensus, pindexLast.nHeight+1, pindexLast.nBits, expected_nbits));
+    BOOST_CHECK_EQUAL(
+        CalculateNextWorkRequired(
+            &pindexLast, nLastRetargetTime,
+            chainParams->GetConsensus()),
+        0x1d01b304U);
+
 }
 
 /* Test the constraint on the lower bound for actual time taken */
@@ -78,6 +87,54 @@ BOOST_AUTO_TEST_CASE(get_next_work_upper_limit_actual)
     // Test that increasing nbits further would not be a PermittedDifficultyTransition.
     unsigned int invalid_nbits = expected_nbits+1;
     BOOST_CHECK(!PermittedDifficultyTransition(chainParams->GetConsensus(), pindexLast.nHeight+1, pindexLast.nBits, invalid_nbits));
+}
+
+// Independently calculated using arbitrary-precision arithmetic.
+BOOST_AUTO_TEST_CASE(rtnc_retarget_large_target_vectors)
+{
+    const auto consensus = CreateChainParams(
+        *m_node.args, ChainType::MAIN)->GetConsensus();
+
+    CBlockIndex index;
+    index.nHeight = consensus.DifficultyAdjustmentInterval() - 1;
+
+    constexpr int64_t first_time{1600000000};
+
+    const struct {
+        uint32_t bits;
+        int64_t elapsed;
+        uint32_t expected;
+    } vectors[] = {
+        {0x1f00ffffU, 1209600, 0x1f00ffffU},
+        {0x1f00ffffU, 302400,  0x1e3fffc0U},
+        {0x1f00ffffU, 4838400, 0x1f00ffffU},
+        {0x1f00ffffU, 100,     0x1e3fffc0U},
+        {0x1f00ffffU, 6000000, 0x1f00ffffU},
+        {0x1f00ffffU, 2055491, 0x1f00ffffU},
+        {0x1f00a123U, 1693440, 0x1f00e197U},
+        {0x1f007abcU, 518400,  0x1e3499b6U},
+    };
+
+    for (const auto& vector : vectors) {
+        index.nBits = vector.bits;
+        index.nTime = first_time + vector.elapsed;
+
+        BOOST_CHECK_EQUAL(
+            CalculateNextWorkRequired(&index, first_time, consensus),
+            vector.expected);
+
+        BOOST_CHECK(PermittedDifficultyTransition(
+            consensus, index.nHeight + 1,
+            vector.bits, vector.expected));
+    }
+
+    BOOST_CHECK(!PermittedDifficultyTransition(
+        consensus, index.nHeight + 1,
+        0x1f00ffffU, 0x1f010000U));
+
+    BOOST_CHECK(!PermittedDifficultyTransition(
+        consensus, index.nHeight + 1,
+        0x1f00ffffU, 0x1e3fffbfU));
 }
 
 BOOST_AUTO_TEST_CASE(CheckProofOfWork_test_negative_target)
@@ -175,11 +232,47 @@ void sanity_check_chainparams(const ArgsManager& args, ChainType chain_type)
     BOOST_CHECK(!over);
     BOOST_CHECK(UintToArith256(consensus.powLimit) >= pow_compact);
 
-    // check max target * 4*nPowTargetTimespan doesn't overflow -- see pow.cpp:CalculateNextWorkRequired()
+    // Verify actual retarget behavior at the maximum target.
     if (!consensus.fPowNoRetargeting) {
-        arith_uint256 targ_max{UintToArith256(uint256{"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"})};
-        targ_max /= consensus.nPowTargetTimespan*4;
-        BOOST_CHECK(UintToArith256(consensus.powLimit) < targ_max);
+        BOOST_REQUIRE(consensus.nPowTargetTimespan >= 4);
+        BOOST_REQUIRE(consensus.nPowTargetTimespan <= 0xffffffffLL / 4);
+
+        const auto interval = consensus.DifficultyAdjustmentInterval();
+        BOOST_REQUIRE(interval > 0);
+
+        const uint32_t max_bits =
+            UintToArith256(consensus.powLimit).GetCompact();
+
+        arith_uint256 compact_target;
+        compact_target.SetCompact(max_bits);
+
+        arith_uint256 quarter_target = compact_target;
+        quarter_target /= 4;
+
+        std::vector<CBlockIndex> blocks(interval);
+
+        for (int i = 0; i < interval; ++i) {
+            blocks[i].nHeight = i;
+            blocks[i].nBits = max_bits;
+            blocks[i].pprev = i ? &blocks[i - 1] : nullptr;
+        }
+
+        auto& last = blocks.back();
+
+        last.nTime = consensus.nPowTargetTimespan;
+        BOOST_CHECK_EQUAL(
+            CalculateNextWorkRequired(&last, 0, consensus),
+            max_bits);
+
+        last.nTime = consensus.nPowTargetTimespan * 4;
+        BOOST_CHECK_EQUAL(
+            CalculateNextWorkRequired(&last, 0, consensus),
+            max_bits);
+
+        last.nTime = consensus.nPowTargetTimespan / 4;
+        BOOST_CHECK_EQUAL(
+            CalculateNextWorkRequired(&last, 0, consensus),
+            quarter_target.GetCompact());
     }
 }
 

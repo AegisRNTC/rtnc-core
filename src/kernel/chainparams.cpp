@@ -87,12 +87,12 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 210000;
-        consensus.BIP34Height = 1;
+        consensus.BIP34Height = 500;
         consensus.BIP34Hash = uint256{};
         consensus.BIP65Height = 1;
         consensus.BIP66Height = 1;
-        consensus.CSVHeight = 1;
-        consensus.SegwitHeight = 1;
+        consensus.CSVHeight = 500;
+        consensus.SegwitHeight = 500;
         consensus.MinBIP9WarningHeight = 0;
         consensus.powLimit = uint256{"0000ffff00000000000000000000000000000000000000000000000000000000"};
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
@@ -164,11 +164,11 @@ public:
         vSeeds.emplace_back("seed.rtnc.invalid."); // Jason Maurice
         vSeeds.emplace_back("seed.rtnc.invalid.."); // Ava Chow, only supports x1, x5, x9, x49, x809, x849, xd, x400, x404, x408, x448, xc08, xc48, x40c
 
-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,60);
-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,122);
-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,188);
-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x47, 0x46};
-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x43, 0x0C};
+        base58Prefixes[PUBKEY_ADDRESS] = {0x0D, 0xC5};
+        base58Prefixes[SCRIPT_ADDRESS] = {0x0D, 0xC2};
+        base58Prefixes[SECRET_KEY] = {0x52, 0x80};
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x02, 0x04, 0x2A, 0x35};
+        base58Prefixes[EXT_SECRET_KEY] = {0x02, 0x04, 0x25, 0xFB};
 
         bech32_hrp = "rtnc";
 
@@ -252,11 +252,11 @@ public:
         vSeeds.emplace_back("seed.test.rtnc.invalid."); // Just a static list of stable node(s), only supports x9
         vSeeds.emplace_back("seed.test.rtnc.invalid."); // Ava Chow, only supports x1, x5, x9, x49, x809, x849, xd, x400, x404, x408, x448, xc08, xc48, x40c
 
-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,60);
-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,122);
-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,188);
-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x47, 0x46};
-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x43, 0x0C};
+        base58Prefixes[PUBKEY_ADDRESS] = {0x1C, 0xF3};
+        base58Prefixes[SCRIPT_ADDRESS] = {0x1C, 0xF6};
+        base58Prefixes[SECRET_KEY] = {0x52, 0x81};
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x0D, 0x61, 0xBB};
+        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x0D, 0x5A, 0x57};
 
         bech32_hrp = "rtnct";
 
@@ -346,11 +346,11 @@ public:
         vSeeds.emplace_back("seed.testnet4.rtnc.invalid."); // Sjors Provoost
         vSeeds.emplace_back("seed.testnet4.rtnc.invalid."); // Jason Maurice
 
-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,60);
-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,122);
-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,188);
-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x47, 0x46};
-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x43, 0x0C};
+        base58Prefixes[PUBKEY_ADDRESS] = {0x15, 0xA2};
+        base58Prefixes[SCRIPT_ADDRESS] = {0x15, 0xA4};
+        base58Prefixes[SECRET_KEY] = {0x52, 0x82};
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x03, 0xFC, 0x2C, 0xD7};
+        base58Prefixes[EXT_SECRET_KEY] = {0x03, 0xFC, 0x25, 0x72};
 
         bech32_hrp = "rtnct4";
 
@@ -463,11 +463,11 @@ public:
 
         m_assumeutxo_data = {};
 
-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,60);
-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,122);
-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,188);
-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x47, 0x46};
-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x43, 0x0C};
+        base58Prefixes[PUBKEY_ADDRESS] = {0x1C, 0x63};
+        base58Prefixes[SCRIPT_ADDRESS] = {0x1C, 0x66};
+        base58Prefixes[SECRET_KEY] = {0x52, 0x83};
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x0D, 0x05, 0xF6};
+        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x0C, 0xFE, 0x92};
 
         bech32_hrp = "rtncs";
 
@@ -489,19 +489,19 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 150;
-        consensus.BIP34Height = 1; // Always active unless overridden
+        consensus.BIP34Height = 500; // Always active unless overridden
         consensus.BIP34Hash = uint256();
         consensus.BIP65Height = 1;  // Always active unless overridden
         consensus.BIP66Height = 1;  // Always active unless overridden
-        consensus.CSVHeight = 1;    // Always active unless overridden
-        consensus.SegwitHeight = 0; // Always active unless overridden
+        consensus.CSVHeight = 500;    // Always active unless overridden
+        consensus.SegwitHeight = 1; // Always active unless overridden
         consensus.MinBIP9WarningHeight = 0;
         consensus.powLimit = uint256{"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 24 * 60 * 60; // one day
         consensus.nPowTargetSpacing = 10 * 60;
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.enforce_BIP94 = opts.enforce_bip94;
-        consensus.fPowNoRetargeting = true;
+        consensus.fPowNoRetargeting = false;
 
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = 0;
@@ -524,7 +524,7 @@ public:
         pchMessageStart[1] = 0xbc;
         pchMessageStart[2] = 0xa1;
         pchMessageStart[3] = 0x52;
-        nDefaultPort = 18444;
+        nDefaultPort = 29445;
         nPruneAfterHeight = opts.fastprune ? 100 : 1000;
         m_assumed_blockchain_size = 0;
         m_assumed_chain_state_size = 0;
@@ -574,7 +574,7 @@ public:
                 .height = 110,
                 .hash_serialized = AssumeutxoHash{uint256{"b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327"}},
                 .m_chain_tx_count = 111,
-                .blockhash = consteval_ctor(uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"}),
+                .blockhash = consteval_ctor(uint256{"07340b186fd8ee2a89129d7c5fdd2ac546f19575885f0a1ebacedf540ff8ba72"}),
             },
             {
                 // For use by fuzz target src/test/fuzz/utxo_snapshot.cpp
@@ -598,11 +598,11 @@ public:
             .dTxRate = 0.001, // Set a non-zero rate to make it testable
         };
 
-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,60);
-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,122);
-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,188);
-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x47, 0x46};
-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x43, 0x0C};
+        base58Prefixes[PUBKEY_ADDRESS] = {0x1B, 0xD3};
+        base58Prefixes[SCRIPT_ADDRESS] = {0x1B, 0xD6};
+        base58Prefixes[SECRET_KEY] = {0x52, 0x84};
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x0C, 0xAA, 0x32};
+        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x0C, 0xA2, 0xCD};
 
         bech32_hrp = "rtncr";
     }

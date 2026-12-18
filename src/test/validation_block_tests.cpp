@@ -93,6 +93,15 @@ std::shared_ptr<CBlock> MinerTestingSetup::Block(const uint256& prev_hash)
 std::shared_ptr<CBlock> MinerTestingSetup::FinalizeBlock(std::shared_ptr<CBlock> pblock)
 {
     const CBlockIndex* prev_block{WITH_LOCK(::cs_main, return m_node.chainman->m_blockman.LookupBlockIndex(pblock->hashPrevBlock))};
+    BOOST_REQUIRE(prev_block);
+
+    // Calculate difficulty using the actual parent and timestamp.
+    {
+        LOCK(::cs_main);
+        pblock->nBits = GetNextWorkRequired(
+            prev_block, pblock.get(), Params().GetConsensus());
+    }
+
     m_node.chainman->GenerateCoinbaseCommitment(*pblock, prev_block);
 
     pblock->hashMerkleRoot = BlockMerkleRoot(*pblock);

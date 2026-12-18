@@ -447,7 +447,7 @@ BOOST_AUTO_TEST_CASE(script_standard_taproot_builder)
     BOOST_CHECK(builder.IsValid() && builder.IsComplete());
     builder.Finalize(key_inner);
     BOOST_CHECK(builder.IsValid() && builder.IsComplete());
-    BOOST_CHECK_EQUAL(EncodeDestination(builder.GetOutput()), "bc1pj6gaw944fy0xpmzzu45ugqde4rz7mqj5kj0tg8kmr5f0pjq8vnaqgynnge");
+    BOOST_CHECK_EQUAL(EncodeDestination(builder.GetOutput()), "rtnc1pj6gaw944fy0xpmzzu45ugqde4rz7mqj5kj0tg8kmr5f0pjq8vnaq5sh7av");
 }
 
 BOOST_AUTO_TEST_CASE(bip341_spk_test_vectors)
@@ -458,6 +458,18 @@ BOOST_AUTO_TEST_CASE(bip341_spk_test_vectors)
     tests.read(json_tests::bip341_wallet_vectors);
 
     const auto& vectors = tests["scriptPubKey"];
+
+    // Independently generated RTNC encodings of the published BIP341 witness programs.
+    const std::map<std::string, std::string> rtnc_addresses{
+        {"bc1p2wsldez5mud2yam29q22wgfh9439spgduvct83k3pm50fcxa5dps59h4z5", "rtnc1p2wsldez5mud2yam29q22wgfh9439spgduvct83k3pm50fcxa5dpsg3nchp"},
+        {"bc1pz37fc4cn9ah8anwm4xqqhvxygjf9rjf2resrw8h8w4tmvcs0863sa2e586", "rtnc1pz37fc4cn9ah8anwm4xqqhvxygjf9rjf2resrw8h8w4tmvcs0863sp7aej0"},
+        {"bc1punvppl2stp38f7kwv2u2spltjuvuaayuqsthe34hd2dyy5w4g58qqfuag5", "rtnc1punvppl2stp38f7kwv2u2spltjuvuaayuqsthe34hd2dyy5w4g58quacsap"},
+        {"bc1pwyjywgrd0ffr3tx8laflh6228dj98xkjj8rum0zfpd6h0e930h6saqxrrm", "rtnc1pwyjywgrd0ffr3tx8laflh6228dj98xkjj8rum0zfpd6h0e930h6sp5zwkw"},
+        {"bc1pwl3s54fzmk0cjnpl3w9af39je7pv5ldg504x5guk2hpecpg2kgsqaqstjq", "rtnc1pwl3s54fzmk0cjnpl3w9af39je7pv5ldg504x5guk2hpecpg2kgsqp55x84"},
+        {"bc1pjxmy65eywgafs5tsunw95ruycpqcqnev6ynxp7jaasylcgtcxczs6n332e", "rtnc1pjxmy65eywgafs5tsunw95ruycpqcqnev6ynxp7jaasylcgtcxczsx84ulv"},
+        {"bc1pw5tf7sqp4f50zka7629jrr036znzew70zxyvvej3zrpf8jg8hqcssyuewe", "rtnc1pw5tf7sqp4f50zka7629jrr036znzew70zxyvvej3zrpf8jg8hqcsvsc5mv"},
+    };
+    BOOST_REQUIRE_EQUAL(vectors.size(), rtnc_addresses.size());
 
     for (const auto& vec : vectors.getValues()) {
         TaprootBuilder spktest;
@@ -478,7 +490,11 @@ BOOST_AUTO_TEST_CASE(bip341_spk_test_vectors)
         parse_tree(vec["given"]["scriptTree"], 0);
         spktest.Finalize(XOnlyPubKey(ParseHex(vec["given"]["internalPubkey"].get_str())));
         BOOST_CHECK_EQUAL(HexStr(GetScriptForDestination(spktest.GetOutput())), vec["expected"]["scriptPubKey"].get_str());
-        BOOST_CHECK_EQUAL(EncodeDestination(spktest.GetOutput()), vec["expected"]["bip350Address"].get_str());
+        const auto& bitcoin_address = vec["expected"]["bip350Address"].get_str();
+        const auto address_it = rtnc_addresses.find(bitcoin_address);
+        BOOST_REQUIRE(address_it != rtnc_addresses.end());
+        BOOST_CHECK_EQUAL(EncodeDestination(spktest.GetOutput()), address_it->second);
+        BOOST_CHECK(!IsValidDestinationString(bitcoin_address));
         auto spend_data = spktest.GetSpendData();
         BOOST_CHECK_EQUAL(vec["intermediary"]["merkleRoot"].isNull(), spend_data.merkle_root.IsNull());
         if (!spend_data.merkle_root.IsNull()) {

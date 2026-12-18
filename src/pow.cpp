@@ -11,6 +11,34 @@
 #include <uint256.h>
 #include <util/check.h>
 
+// Scale the target without overflowing 256-bit arithmetic.
+static arith_uint256 ScaleTargetLimited(
+    const arith_uint256& target,
+    int64_t actual_timespan,
+    int64_t target_timespan,
+    const arith_uint256& pow_limit)
+{
+    assert(actual_timespan >= 0);
+    assert(target_timespan > 0);
+
+    if (actual_timespan == 0) return arith_uint256{0};
+
+    const arith_uint256 numerator{static_cast<uint64_t>(actual_timespan)};
+    const arith_uint256 denominator{static_cast<uint64_t>(target_timespan)};
+
+    const arith_uint256 quotient = target / denominator;
+    const arith_uint256 remainder = target - quotient * denominator;
+
+    if (quotient > pow_limit / numerator) return pow_limit;
+
+    const arith_uint256 whole = quotient * numerator;
+    const arith_uint256 fractional = (remainder * numerator) / denominator;
+
+    if (fractional > pow_limit - whole) return pow_limit;
+
+    return whole + fractional;
+}
+
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
     assert(pindexLast != nullptr);
@@ -75,11 +103,8 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(pindexLast->nBits);
     }
 
-    bnNew *= nActualTimespan;
-    bnNew /= params.nPowTargetTimespan;
-
-    if (bnNew > bnPowLimit)
-        bnNew = bnPowLimit;
+    bnNew = ScaleTargetLimited(
+        bnNew, nActualTimespan, params.nPowTargetTimespan, bnPowLimit);
 
     return bnNew.GetCompact();
 }
@@ -101,12 +126,9 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the largest difficulty value possible:
         arith_uint256 largest_difficulty_target;
         largest_difficulty_target.SetCompact(old_nbits);
-        largest_difficulty_target *= largest_timespan;
-        largest_difficulty_target /= params.nPowTargetTimespan;
-
-        if (largest_difficulty_target > pow_limit) {
-            largest_difficulty_target = pow_limit;
-        }
+        largest_difficulty_target = ScaleTargetLimited(
+            largest_difficulty_target, largest_timespan,
+            params.nPowTargetTimespan, pow_limit);
 
         // Round and then compare this new calculated value to what is
         // observed.
@@ -117,12 +139,9 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the smallest difficulty value possible:
         arith_uint256 smallest_difficulty_target;
         smallest_difficulty_target.SetCompact(old_nbits);
-        smallest_difficulty_target *= smallest_timespan;
-        smallest_difficulty_target /= params.nPowTargetTimespan;
-
-        if (smallest_difficulty_target > pow_limit) {
-            smallest_difficulty_target = pow_limit;
-        }
+        smallest_difficulty_target = ScaleTargetLimited(
+            smallest_difficulty_target, smallest_timespan,
+            params.nPowTargetTimespan, pow_limit);
 
         // Round and then compare this new calculated value to what is
         // observed.

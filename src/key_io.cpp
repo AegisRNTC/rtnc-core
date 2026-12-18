@@ -87,19 +87,21 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
     uint160 hash;
     error_str = "";
 
-    // Note this will be false if it is a valid Bech32 address for a different network
-    bool is_bech32 = (ToLower(str.substr(0, params.Bech32HRP().size())) == params.Bech32HRP());
+    // A legacy RTNC address can resemble the Bech32 human-readable prefix.
+    // Check valid Base58 destinations before attempting Bech32 decoding.
+    const std::string hrp_prefix = params.Bech32HRP() + "1";
+    const bool is_bech32 = ToLower(str.substr(0, hrp_prefix.size())) == hrp_prefix;
 
-    if (!is_bech32 && DecodeBase58Check(str, data, 21)) {
+    if (DecodeBase58Check(str, data, 22)) {
         // base58-encoded Bitcoin addresses.
-        // Public-key-hash-addresses have version 0 (or 111 testnet).
+        // RTNC public-key-hash addresses use a two-byte network prefix.
         // The data vector contains RIPEMD160(SHA256(pubkey)), where pubkey is the serialized public key.
         const std::vector<unsigned char>& pubkey_prefix = params.Base58Prefix(CChainParams::PUBKEY_ADDRESS);
         if (data.size() == hash.size() + pubkey_prefix.size() && std::equal(pubkey_prefix.begin(), pubkey_prefix.end(), data.begin())) {
             std::copy(data.begin() + pubkey_prefix.size(), data.end(), hash.begin());
             return PKHash(hash);
         }
-        // Script-hash-addresses have version 5 (or 196 testnet).
+        // RTNC script-hash addresses use a two-byte network prefix.
         // The data vector contains RIPEMD160(SHA256(cscript)), where cscript is the serialized redemption script.
         const std::vector<unsigned char>& script_prefix = params.Base58Prefix(CChainParams::SCRIPT_ADDRESS);
         if (data.size() == hash.size() + script_prefix.size() && std::equal(script_prefix.begin(), script_prefix.end(), data.begin())) {
@@ -107,16 +109,18 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
             return ScriptHash(hash);
         }
 
-        // If the prefix of data matches either the script or pubkey prefix, the length must have been wrong
-        if ((data.size() >= script_prefix.size() &&
-                std::equal(script_prefix.begin(), script_prefix.end(), data.begin())) ||
-            (data.size() >= pubkey_prefix.size() &&
-                std::equal(pubkey_prefix.begin(), pubkey_prefix.end(), data.begin()))) {
-            error_str = "Invalid length for Base58 address (P2PKH or P2SH)";
-        } else {
-            error_str = "Invalid or unsupported Base58-encoded address.";
+        if (!is_bech32) {
+            // If the prefix of data matches either the script or pubkey prefix, the length must have been wrong
+            if ((data.size() >= script_prefix.size() &&
+                    std::equal(script_prefix.begin(), script_prefix.end(), data.begin())) ||
+                (data.size() >= pubkey_prefix.size() &&
+                    std::equal(pubkey_prefix.begin(), pubkey_prefix.end(), data.begin()))) {
+                error_str = "Invalid length for Base58 address (P2PKH or P2SH)";
+            } else {
+                error_str = "Invalid or unsupported Base58-encoded address.";
+            }
+            return CNoDestination();
         }
-        return CNoDestination();
     } else if (!is_bech32) {
         // Try Base58 decoding without the checksum, using a much larger max length
         if (!DecodeBase58(str, data, 100)) {
@@ -214,7 +218,7 @@ CKey DecodeSecret(const std::string& str)
 {
     CKey key;
     std::vector<unsigned char> data;
-    if (DecodeBase58Check(str, data, 34)) {
+    if (DecodeBase58Check(str, data, 35)) {
         const std::vector<unsigned char>& privkey_prefix = Params().Base58Prefix(CChainParams::SECRET_KEY);
         if ((data.size() == 32 + privkey_prefix.size() || (data.size() == 33 + privkey_prefix.size() && data.back() == 1)) &&
             std::equal(privkey_prefix.begin(), privkey_prefix.end(), data.begin())) {
