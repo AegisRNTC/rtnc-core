@@ -10,6 +10,8 @@
 #include <primitives/transaction.h>
 #include <script/script.h>
 #include <policy/feerate.h>
+#include <node/issuance_record.h>
+#include <streams.h>
 
 #include <initializer_list>
 #include <limits>
@@ -277,6 +279,50 @@ BOOST_AUTO_TEST_CASE(rtnc_primary_issuance_accounting)
     BOOST_CHECK_EQUAL(*branch_a, 120 * COIN);
     BOOST_CHECK_EQUAL(*branch_b, 140 * COIN);
     BOOST_CHECK_EQUAL(parent, 100 * COIN);
+}
+
+
+BOOST_AUTO_TEST_CASE(rtnc_issuance_record_codec)
+{
+    const uint256 block{"0000000000000000000000000000000000000000000000000000000000000002"};
+    const uint256 parent{"0000000000000000000000000000000000000000000000000000000000000001"};
+    node::IssuanceRecord unknown;
+    BOOST_CHECK(!unknown.IsValid());
+
+    for (const CAmount total : {CAmount{0}, CAmount{1}, MAX_MONEY}) {
+        const node::IssuanceRecord original{block, parent, total};
+        DataStream encoded;
+        encoded << original;
+        node::IssuanceRecord decoded;
+        encoded >> decoded;
+        BOOST_CHECK(encoded.empty());
+        BOOST_CHECK(decoded.Matches(block, parent));
+        BOOST_CHECK_EQUAL(decoded.primary_issued, total);
+        BOOST_CHECK(!decoded.Matches(parent, block));
+    }
+
+    // Malformed records are constructed independently of the record serializer.
+    const auto reject = [&](uint32_t version, CAmount total) {
+        DataStream encoded;
+        encoded << version << block << parent << total;
+        node::IssuanceRecord decoded;
+        BOOST_CHECK_THROW(encoded >> decoded, std::ios_base::failure);
+    };
+    reject(0, 0);
+    reject(2, 0);
+    reject(1, -1);
+    reject(1, MAX_MONEY + 1);
+    reject(1, std::numeric_limits<CAmount>::max());
+
+    DataStream truncated;
+    truncated << uint32_t{1} << block << parent;
+    node::IssuanceRecord decoded;
+    BOOST_CHECK_THROW(truncated >> decoded, std::ios_base::failure);
+
+    const node::IssuanceRecord null_block{uint256{}, parent, 0};
+    const node::IssuanceRecord self_parent{block, block, 0};
+    BOOST_CHECK(!null_block.IsValid());
+    BOOST_CHECK(!self_parent.IsValid());
 }
 
 BOOST_AUTO_TEST_SUITE_END()
