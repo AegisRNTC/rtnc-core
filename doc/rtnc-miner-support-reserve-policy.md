@@ -68,21 +68,19 @@ will deliver that coverage.
 ## Recovery and reactivation
 
 Recovery rebuilds reserve funding and unissued headroom together.
-The proposed initial allocation of total fees is:
-- Below 30% reserve funding: miners 50%, reserve 40%, burn 10%.
-- At 30% to below 40%: miners 50%, reserve 35%, burn 15%.
-- At 40% to below 50%: miners 50%, reserve 30%, burn 20%.
+This replaces the earlier percentage staircase.
 
-A further five-percentage-point shift from reserve to burn for each
-ten-percentage-point rise in reserve funding was proposed.
-Complete boundaries and target-completion redistribution rules
-must be specified before implementation.
-
-Clip reserve funding and recovery burns at their respective targets.
-After both targets are restored, all fees go to miners.
-A fee unit can fund a miner payment, reserve credit, or burn only once.
-Recovery fee shares do not guarantee the 0.75 base payout while
-ordinary support is locked out.
+- Available fees fund the 0.75-RTNC base payout first.
+- Split surplus fees 50% to reserve funding and 50% to recovery burns.
+- Clip each allocation at its respective active target.
+- In the candidate model, clipped allocations return to miners;
+  the other recovery allocation retains its half of surplus.
+- Once both targets are restored, all fees go to miners.
+- If fees do not cover the base and ordinary support is unavailable,
+  miners receive available fees only; no unfunded payout is promised.
+- A fee unit can fund a miner payment, reserve credit, or burn only once.
+- Atomic-unit remainder rules require explicit specification;
+  the candidate model assigns an odd surplus unit to burning.
 
 After cap-triggered shutdown, residual issuance remains disabled until:
 - Reserve balance reaches at least 75% of its active target; and
