@@ -45,7 +45,9 @@ The entire fee amount need not be paid directly to the miner when
 the applicable rules allocate part to the reserve or to burning.
 Every allocation must balance without double counting.
 Immature rewards count toward outstanding supply when accepted.
-Any reserve-funded burn offset must be validated atomically with
-the issuance it permits; no temporary accepted overshoot is allowed.
+Reserve-funded burn offsets are excluded from the design.
+Recovery burns use only the prescribed surplus transaction fees.
+Limit issuance to available headroom before checking exact payment;
+no temporary accepted overshoot is allowed.
 
 This clarification does not activate these mechanisms.

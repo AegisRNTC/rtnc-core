@@ -129,8 +129,9 @@ specification and testing before consensus integration.
 - Burns do not reverse cumulative primary-issuance milestones.
 - Validate supply changes atomically; never accept an overshoot
   on the promise of a later burn.
-- Any emergency reserve-burn offset requires separate, exact rules.
-- Reserve coins used for a burn cannot also fund a payout.
+- Reserve holdings must not be burned to offset new issuance.
+- Recovery burns use only the prescribed surplus transaction fees.
+- Limit new issuance to available headroom before block acceptance.
 - Missing issuance state must never be treated as zero.
 - Reorganizations must restore the corresponding branch accounting.
 
