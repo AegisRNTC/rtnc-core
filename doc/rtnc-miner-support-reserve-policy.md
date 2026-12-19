@@ -58,9 +58,12 @@ will deliver that coverage.
 - Reserve support initially supplies the defined fee shortfall.
 - Residual issuance gradually replaces reserve support as the reserve
   declines, subject to available outstanding-supply headroom.
-- Ordinary reserve payouts stop at a protected reserve floor.
-- Discussed residual ramp thresholds are 40% to 10%, or 60% to 30%;
-  the final thresholds and ramp formula remain undecided.
+- Selected modelling thresholds: residual issuance starts ramping at
+  60% reserve funding; ordinary reserve withdrawals stop at 30%.
+- The combined candidate uses a linear issuance-share ramp between
+  those levels. Its exact production arithmetic remains to be specified.
+- A separate reduced-support exception may draw below 30%, stopping
+  at a final protected floor of 10%.
 - At the hard cap, residual issuance stops.
 - After support is unavailable, miner payouts depend on fees.
 - Do not confiscate already accepted miner rewards.
@@ -90,6 +93,31 @@ At initial targets, these levels are 592,500 RTNC in reserve and
 750,000 RTNC of headroom.
 Meeting both levels re-arms support; it does not automatically mint.
 Separate shortfall and reserve conditions must still be satisfied.
+
+## Reduced support during cap lockout
+
+- Start a fresh observation window only when residual issuance stops
+  at the outstanding-supply cap.
+- Earlier fee history cannot shorten this waiting period.
+- Intended observation duration: 12 hours.
+- The candidate model uses 1,440 subsequent blocks at the planned
+  30-second interval; this does not guarantee 12 elapsed hours.
+- Candidate trigger: fees across the completed observation window
+  average less than 0.375 RTNC per block.
+- Literal zero fees was tested but is not the preferred candidate:
+  even negligible nonzero fees prevent its activation.
+- While residual issuance remains locked out and the window qualifies,
+  reserve payments top up current fees toward 0.375 RTNC per block.
+- Do not add 0.375 on top of current fees.
+- Stop reserve withdrawals at 10% of the active target.
+- At the initial target, the ordinary cutoff is 237,000 RTNC and the
+  final floor is 79,000 RTNC.
+- If reserve capacity is insufficient, pay only available support.
+- Residual issuance remains subject to the separate 75% reactivation gate.
+
+This is an exception to the ordinary 30% withdrawal cutoff.
+The exact trigger, window timing, and exit behaviour require final
+specification and testing before consensus integration.
 
 ## Supply accounting and emergency protection
 
