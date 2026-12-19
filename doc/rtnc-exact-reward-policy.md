@@ -35,3 +35,17 @@ specified before consensus integration. Exploratory curve coefficients
 are not approved production constants.
 
 This document records policy. It does not activate consensus changes.
+
+## Miner-support accounting clarification — December 19, 2026
+
+See rtnc-miner-support-reserve-policy.md for the revised design.
+Exact accounting must distinguish miner payments, reserve credits,
+reserve debits, new issuance, and verified burns.
+The entire fee amount need not be paid directly to the miner when
+the applicable rules allocate part to the reserve or to burning.
+Every allocation must balance without double counting.
+Immature rewards count toward outstanding supply when accepted.
+Any reserve-funded burn offset must be validated atomically with
+the issuance it permits; no temporary accepted overshoot is allowed.
+
+This clarification does not activate these mechanisms.
