@@ -48,7 +48,7 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
     index.nStatus = BLOCK_VALID_SCRIPTS;
 
     // Verified zero must survive persistence and remain distinct from missing.
-    const node::IssuanceRecord record{hash, parent.GetBlockHash(), 0};
+    const node::IssuanceRecord record{hash, parent.GetBlockHash(), {0, 0}};
     CBlockHeader other_header{header};
     other_header.nNonce = 1;
     const uint256 other_hash = other_header.GetHash();
@@ -57,7 +57,7 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
     other_index.pprev = &parent;
     other_index.nHeight = 1;
     other_index.nStatus = BLOCK_VALID_SCRIPTS;
-    const node::IssuanceRecord nonzero{other_hash, parent.GetBlockHash(), MAX_MONEY};
+    const node::IssuanceRecord nonzero{other_hash, parent.GetBlockHash(), {Consensus::PRIMARY_ISSUANCE_LIMIT, MAX_MONEY}};
     node::IssuanceRecord out;
     {
         DB db{{.path = path, .cache_bytes = 1 << 20, .wipe_data = true}};
@@ -66,17 +66,20 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
         BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index, &other_index}, {record, nonzero}));
         BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::FOUND);
         BOOST_CHECK_EQUAL(out.primary_issued, 0);
+        BOOST_CHECK_EQUAL(out.outstanding, 0);
 
         // Rejected metadata must not commit even other values in that batch.
         index.nStatus = BLOCK_VALID_TREE;
         BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {record}));
         index.nStatus = BLOCK_VALID_SCRIPTS;
         BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {record, record}));
-        const node::IssuanceRecord changed{hash, parent.GetBlockHash(), 1};
+        const node::IssuanceRecord changed{hash, parent.GetBlockHash(), {1, 0}};
         BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {changed}));
+        const node::IssuanceRecord changed_outstanding{hash, parent.GetBlockHash(), {0, 1}};
+        BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {changed_outstanding}));
         // An identical repeat is allowed.
         BOOST_CHECK(db.WriteBatchSync({}, 0, {&index}, {record}));
-        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, 1};
+        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, {1, 1}};
         BOOST_CHECK(!db.WriteBatchSync({}, 99, {&index}, {wrong}));
         int last_file{-1};
         BOOST_REQUIRE(db.ReadLastBlockFile(last_file));
@@ -86,9 +89,11 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
         DB db{{.path = path, .cache_bytes = 1 << 20}};
         BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::FOUND);
         BOOST_CHECK_EQUAL(out.primary_issued, 0);
+        BOOST_CHECK_EQUAL(out.outstanding, 0);
         BOOST_CHECK(db.ReadIssuanceRecord(
             other_hash, parent.GetBlockHash(), out) == Status::FOUND);
-        BOOST_CHECK_EQUAL(out.primary_issued, MAX_MONEY);
+        BOOST_CHECK_EQUAL(out.primary_issued, Consensus::PRIMARY_ISSUANCE_LIMIT);
+        BOOST_CHECK_EQUAL(out.outstanding, MAX_MONEY);
         CDiskBlockIndex stored_index;
         BOOST_REQUIRE(db.Read(std::make_pair(uint8_t{'b'}, hash), stored_index));
         BOOST_CHECK(stored_index.ConstructBlockHash() == hash);
@@ -98,7 +103,7 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_database_storage)
 
         // Deliberately bypass the API to inject corrupt disk data.
         const auto key = std::make_pair(uint8_t{'I'}, hash);
-        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, 1};
+        const node::IssuanceRecord wrong{parent.GetBlockHash(), hash, {1, 1}};
         BOOST_REQUIRE(db.Write(key, wrong));
         BOOST_CHECK(db.ReadIssuanceRecord(hash, parent.GetBlockHash(), out) == Status::INVALID);
         BOOST_CHECK(!out.IsValid());
@@ -138,25 +143,30 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_index_loading)
             params->GetConsensus(), insert, *Assert(m_node.shutdown_signal));
     };
     const auto key = std::make_pair(uint8_t{'I'}, hash);
-    const node::IssuanceRecord zero{hash, uint256{}, 0};
+    const node::IssuanceRecord zero{hash, uint256{}, {0, 0}};
 
     BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
     BOOST_REQUIRE(load());
-    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_verified_money_state.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_stored_money_state.has_value());
 
     BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}, {zero}));
     BOOST_REQUIRE(load());
-    BOOST_REQUIRE(loaded.at(hash).m_stored_primary_issued.has_value());
-    BOOST_CHECK_EQUAL(*loaded.at(hash).m_stored_primary_issued, 0);
+    BOOST_CHECK(!loaded.at(hash).m_verified_money_state.has_value());
+    BOOST_REQUIRE(loaded.at(hash).m_stored_money_state.has_value());
+    BOOST_CHECK_EQUAL(loaded.at(hash).m_stored_money_state->primary_issued, 0);
+    BOOST_CHECK_EQUAL(loaded.at(hash).m_stored_money_state->outstanding, 0);
 
     // Deliberately inject disk corruption and inconsistent metadata.
     BOOST_REQUIRE(db.Write(key, uint32_t{2}));
     BOOST_CHECK(!load());
-    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_stored_money_state.has_value());
 
-    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256::ONE, 0}));
+    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256::ONE, {0, 0}}));
     BOOST_CHECK(!load());
-    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256{}, 1}));
+    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256{}, {1, 1}}));
+    BOOST_CHECK(!load());
+    BOOST_REQUIRE(db.Write(key, node::IssuanceRecord{hash, uint256{}, {0, 1}}));
     BOOST_CHECK(!load());
 
     BOOST_REQUIRE(db.Write(key, zero));
@@ -164,12 +174,99 @@ BOOST_AUTO_TEST_CASE(rtnc_issuance_index_loading)
     BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
     BOOST_CHECK(!load());
 
+    // Historical metadata may be kept for an explicitly invalidated block.
+    // Loading it still does not confer verified state or chain eligibility.
+    index.nStatus = BLOCK_VALID_SCRIPTS | BLOCK_FAILED_VALID;
+    BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}, {zero}));
+    BOOST_REQUIRE(load());
+    BOOST_CHECK(!loaded.at(hash).IsValid(BLOCK_VALID_SCRIPTS));
+    BOOST_REQUIRE(loaded.at(hash).m_stored_money_state.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_verified_money_state.has_value());
     index.nStatus = BLOCK_VALID_SCRIPTS;
     BOOST_REQUIRE(db.WriteBatchSync({}, 0, {&index}));
     BOOST_REQUIRE(db.Erase(key));
-    loaded.at(hash).m_stored_primary_issued = MAX_MONEY;
+    loaded.at(hash).m_stored_money_state = Consensus::PrimaryMoneyState{Consensus::PRIMARY_ISSUANCE_LIMIT, MAX_MONEY};
+    loaded.at(hash).m_verified_money_state = Consensus::PrimaryMoneyState{1, 1};
     BOOST_REQUIRE(load());
-    BOOST_CHECK(!loaded.at(hash).m_stored_primary_issued.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_verified_money_state.has_value());
+    BOOST_CHECK(!loaded.at(hash).m_stored_money_state.has_value());
+}
+
+BOOST_AUTO_TEST_CASE(rtnc_monetary_flush_retry)
+{
+    LOCK(::cs_main);
+    const auto params = CreateChainParams(ArgsManager{}, ChainType::REGTEST);
+    KernelNotifications notifications{Assert(m_node.shutdown_request), m_node.exit_status, *Assert(m_node.warnings)};
+    const BlockManager::Options opts{
+        .chainparams = *params,
+        .blocks_dir = m_args.GetBlocksDirPath(),
+        .notifications = notifications,
+        .block_tree_db_params = DBParams{
+            .path = m_args.GetDataDirNet() / "rtnc-monetary-flush-index",
+            .cache_bytes = 1 << 20,
+            .wipe_data = true,
+        },
+    };
+    BlockManager blockman{*Assert(m_node.shutdown_signal), opts};
+    // Metadata/flush fixture; setting status here is not block qualification.
+    CBlockIndex* best = nullptr;
+    auto* genesis = blockman.AddToBlockIndex(params->GenesisBlock().GetBlockHeader(), best);
+    BOOST_REQUIRE(genesis);
+    genesis->nStatus = BLOCK_VALID_SCRIPTS;
+    genesis->m_verified_money_state = Consensus::PrimaryMoneyState{0, 0};
+    CBlockHeader header = params->GenesisBlock().GetBlockHeader();
+    header.hashPrevBlock = genesis->GetBlockHash();
+    ++header.nTime;
+    auto* child = blockman.AddToBlockIndex(header, best);
+    BOOST_REQUIRE(child);
+    BOOST_REQUIRE(child->pprev == genesis);
+    child->m_verified_money_state = Consensus::PrimaryMoneyState{5 * COIN, 4 * COIN};
+    BOOST_REQUIRE_EQUAL(blockman.WriteBlock(params->GenesisBlock(), 0).nFile, 0);
+
+    // Child is not script-validated: reject the entire index/monetary/file batch.
+    BOOST_CHECK(!blockman.WriteBlockIndexDB());
+    BOOST_CHECK(!genesis->m_stored_money_state.has_value());
+    BOOST_CHECK(!child->m_stored_money_state.has_value());
+    node::IssuanceRecord record;
+    using Status = kernel::BlockTreeDB::IssuanceReadStatus;
+    BOOST_CHECK(blockman.m_block_tree_db->ReadIssuanceRecord(
+        child->GetBlockHash(), genesis->GetBlockHash(), record) == Status::MISSING);
+    CBlockFileInfo info;
+    BOOST_CHECK(!blockman.m_block_tree_db->ReadBlockFileInfo(0, info));
+
+    // No re-enqueue: a successful retry proves dirty entries survived failure.
+    child->nStatus = BLOCK_VALID_SCRIPTS;
+    BOOST_REQUIRE(blockman.WriteBlockIndexDB());
+    BOOST_REQUIRE(child->m_stored_money_state.has_value());
+    BOOST_CHECK_EQUAL(child->m_stored_money_state->primary_issued, 5 * COIN);
+    BOOST_CHECK_EQUAL(child->m_stored_money_state->outstanding, 4 * COIN);
+    BOOST_CHECK(blockman.m_block_tree_db->ReadIssuanceRecord(
+        child->GetBlockHash(), genesis->GetBlockHash(), record) == Status::FOUND);
+    BOOST_CHECK_EQUAL(record.primary_issued, 5 * COIN);
+    BOOST_CHECK_EQUAL(record.outstanding, 4 * COIN);
+    BOOST_REQUIRE(blockman.m_block_tree_db->ReadBlockFileInfo(0, info));
+    BOOST_CHECK_EQUAL(info.nBlocks, 1);
+
+    // A successful flush cleared the queue: an unmarked change is not written.
+    child->m_verified_money_state = Consensus::PrimaryMoneyState{6 * COIN, 4 * COIN};
+    BOOST_REQUIRE(blockman.WriteBlockIndexDB());
+    BOOST_CHECK(blockman.m_block_tree_db->ReadIssuanceRecord(
+        child->GetBlockHash(), genesis->GetBlockHash(), record) == Status::FOUND);
+    BOOST_CHECK_EQUAL(record.primary_issued, 5 * COIN);
+    child->m_verified_money_state = record.State();
+
+    // Merely loading/storing a range-valid total never verifies it or causes
+    // the normal flush path to publish it as validated monetary metadata.
+    ++header.nNonce;
+    auto* sibling = blockman.AddToBlockIndex(header, best);
+    BOOST_REQUIRE(sibling);
+    sibling->nStatus = BLOCK_VALID_SCRIPTS;
+    sibling->m_stored_money_state = Consensus::PrimaryMoneyState{7 * COIN, 6 * COIN};
+    BOOST_CHECK(!sibling->m_verified_money_state.has_value());
+    BOOST_REQUIRE(blockman.WriteBlockIndexDB());
+    BOOST_CHECK(!sibling->m_verified_money_state.has_value());
+    BOOST_CHECK(blockman.m_block_tree_db->ReadIssuanceRecord(
+        sibling->GetBlockHash(), genesis->GetBlockHash(), record) == Status::MISSING);
 }
 
 BOOST_AUTO_TEST_CASE(blockmanager_find_block_pos)

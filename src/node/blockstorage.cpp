@@ -95,14 +95,19 @@ bool BlockTreeDB::WriteBatchSync(const std::vector<std::pair<int, const CBlockFi
             if (it == indices.end()) return false;
             const auto* bi = it->second;
             const uint256 parent = bi->pprev ? bi->pprev->GetBlockHash() : uint256{};
-            if (!bi->IsValid(BLOCK_VALID_SCRIPTS) ||
+            // Preserve metadata for historically validated blocks even if
+            // later marked invalid (for example by invalidateblock).
+            // Records do not establish current chain eligibility.
+            if ((bi->nStatus & BLOCK_VALID_MASK) < BLOCK_VALID_SCRIPTS ||
                 !record.Matches(bi->GetBlockHash(), parent)) return false;
+            if (!bi->pprev && (record.primary_issued != 0 || record.outstanding != 0)) return false;
             const auto key = std::make_pair(DB_BLOCK_ISSUANCE, record.block_hash);
             if (Exists(key)) {
                 node::IssuanceRecord existing;
                 if (ReadIssuanceRecord(record.block_hash, parent, existing) !=
                         IssuanceReadStatus::FOUND ||
-                    existing.primary_issued != record.primary_issued) return false;
+                    existing.primary_issued != record.primary_issued ||
+                    existing.outstanding != record.outstanding) return false;
             }
         }
     }
@@ -177,7 +182,8 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 pindexNew->nStatus        = diskindex.nStatus;
                 pindexNew->nTx            = diskindex.nTx;
 
-                pindexNew->m_stored_primary_issued.reset();
+                pindexNew->m_stored_money_state.reset();
+                pindexNew->m_verified_money_state.reset();
                 node::IssuanceRecord stored;
                 const auto issuance_status = ReadIssuanceRecord(
                     pindexNew->GetBlockHash(), diskindex.hashPrev, stored);
@@ -186,13 +192,13 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                     return false;
                 }
                 if (issuance_status == IssuanceReadStatus::FOUND) {
-                    if (!pindexNew->IsValid(BLOCK_VALID_SCRIPTS) ||
+                    if ((pindexNew->nStatus & BLOCK_VALID_MASK) < BLOCK_VALID_SCRIPTS ||
                         (pindexNew->GetBlockHash() == consensusParams.hashGenesisBlock &&
-                         stored.primary_issued != 0)) {
+                         (stored.primary_issued != 0 || stored.outstanding != 0))) {
                         LogError("%s: inconsistent RTNC issuance metadata\n", __func__);
                         return false;
                     }
-                    pindexNew->m_stored_primary_issued = stored.primary_issued;
+                    pindexNew->m_stored_money_state = stored.State();
                 }
 
                 if (!CheckProofOfWork(pindexNew->GetBlockHash(), pindexNew->nBits, consensusParams)) {
@@ -542,20 +548,34 @@ bool BlockManager::WriteBlockIndexDB()
     AssertLockHeld(::cs_main);
     std::vector<std::pair<int, const CBlockFileInfo*>> vFiles;
     vFiles.reserve(m_dirty_fileinfo.size());
-    for (std::set<int>::iterator it = m_dirty_fileinfo.begin(); it != m_dirty_fileinfo.end();) {
-        vFiles.emplace_back(*it, &m_blockfile_info[*it]);
-        m_dirty_fileinfo.erase(it++);
+    for (const int file : m_dirty_fileinfo) {
+        vFiles.emplace_back(file, &m_blockfile_info[file]);
     }
     std::vector<const CBlockIndex*> vBlocks;
+    std::vector<node::IssuanceRecord> records;
     vBlocks.reserve(m_dirty_blockindex.size());
-    for (std::set<CBlockIndex*>::iterator it = m_dirty_blockindex.begin(); it != m_dirty_blockindex.end();) {
-        vBlocks.push_back(*it);
-        m_dirty_blockindex.erase(it++);
+    records.reserve(m_dirty_blockindex.size());
+    for (const auto* index : m_dirty_blockindex) {
+        vBlocks.push_back(index);
+        // Loaded metadata is never promoted to verified state by a flush.
+        if (index->m_verified_money_state) {
+            records.emplace_back(index->GetBlockHash(),
+                index->pprev ? index->pprev->GetBlockHash() : uint256{},
+                *index->m_verified_money_state);
+        }
     }
-    int max_blockfile = WITH_LOCK(cs_LastBlockFile, return this->MaxBlockfileNum());
-    if (!m_block_tree_db->WriteBatchSync(vFiles, max_blockfile, vBlocks)) {
+    const int max_blockfile = WITH_LOCK(cs_LastBlockFile, return this->MaxBlockfileNum());
+    if (!m_block_tree_db->WriteBatchSync(vFiles, max_blockfile, vBlocks, records)) {
         return false;
     }
+    // Retain every dirty entry until the entire synchronous batch succeeds.
+    for (auto* index : m_dirty_blockindex) {
+        if (index->m_verified_money_state) {
+            index->m_stored_money_state = index->m_verified_money_state;
+        }
+    }
+    m_dirty_fileinfo.clear();
+    m_dirty_blockindex.clear();
     return true;
 }
 

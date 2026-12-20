@@ -9,6 +9,7 @@
 #include <arith_uint256.h>
 #include <consensus/amount.h>
 #include <consensus/params.h>
+#include <consensus/rtnc_primary_accounting.h>
 #include <flatfile.h>
 #include <kernel/cs_main.h>
 #include <primitives/block.h>
@@ -177,9 +178,13 @@ public:
     //! VALID_TRANSACTIONS level.
     uint64_t m_chain_tx_count{0};
 
-    //! Loaded disk metadata, not a consensus-verified issuance total.
-    //! Missing is unknown. This field must not drive reward calculations.
-    std::optional<CAmount> m_stored_primary_issued{};
+    //! Loaded monetary metadata is unverified; missing means unknown.
+    //! This field must never directly drive consensus reward calculations.
+    std::optional<Consensus::PrimaryMoneyState> m_stored_money_state{};
+
+    //! Published only after validating this block from its verified parent.
+    //! Startup loading and metadata flushes never populate this field.
+    std::optional<Consensus::PrimaryMoneyState> m_verified_money_state GUARDED_BY(::cs_main){};
 
 
     //! Verification status of this block. See enum BlockStatus
