@@ -55,3 +55,27 @@ Result: PASS for orderly outage and catch-up in both directions.
 Result: PASS for temporary network interruption and subsequent catch-up.
 Peer count initially remained 1 during interruption; disconnect detection
 and reconnection timings were not measured.
+
+## Wallet transfers across two computers
+
+- Both nodes restarted with wallets enabled, retaining their test chain.
+- Separate descriptor wallets created on desktop and laptop.
+- Desktop mined 101 blocks to its wallet, reaching height 117.
+- Desktop wallet reported a mature, spendable reward.
+- Desktop sent 10 RTNC to laptop; laptop observed it in its mempool
+  and pending balance, then confirmed it at height 118.
+- Transaction: 55cf23804a821b0e9a9f2a114e9f577c5eb49b7adcc38f7d165f61121e7cb764
+- Laptop sent 5 RTNC back; desktop observed it unconfirmed, then
+  confirmed it in a laptop-mined block at height 119.
+- Transaction: 6581d6500d98695a65441852ea7b39f6311c2edcac6d546e38b5540852bb44a0
+- Both sends used explicit fee_rate=10 atomic units/vB.
+- Both nodes returned true from verifychain 4 0 at height 119.
+
+Matching final state:
+- Tip: 26295df4327ab8a0a5df41cbca6b39d7f0b000ba4b94c98252be89f9f088d530
+- UTXO hash: b9fc65e46f334ec7dbf714dac33ea6b455f72e6745091fa0bad8c785500464e3
+- Outstanding supply: 124489.75958147 RTNC
+- UTXO count: 121
+
+Result: PASS for wallet transaction relay and confirmation both ways,
+and matching post-transaction chain state.
