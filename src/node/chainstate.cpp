@@ -52,6 +52,34 @@ static ChainstateLoadResult CompleteChainstateInitialization(
         return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB, _("Incorrect or no genesis block found. Wrong datadir for network?")};
     }
 
+    // This is an opt-in regtest qualification mode, not production activation.
+    const bool monetary_test = chainman.GetConsensus().rtnc_monetary_test;
+    bool stored_monetary_mode{false};
+    const bool has_mode = chainman.m_blockman.m_block_tree_db->ReadFlag(
+        "rtnc-monetary-regtest-v2", stored_monetary_mode);
+    if (has_mode && stored_monetary_mode != monetary_test) {
+        return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB,
+                Untranslated("Monetary test mode differs from this database; use its matching flags or a fresh test datadir.")};
+    }
+    if (monetary_test && (options.prune || chainman.m_blockman.m_have_pruned)) {
+        return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB,
+                Untranslated("Monetary regtest qualification requires unpruned block and undo history.")};
+    }
+    for (const auto& [hash, index] : chainman.BlockIndex()) {
+        if (!monetary_test && index.m_stored_money_state) {
+            return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB,
+                    Untranslated("Monetary records require -rtncmonetarytest=1 on regtest.")};
+        }
+        if (monetary_test && !has_mode && index.nHeight > 0 && index.nTx != 0) {
+            return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB,
+                    Untranslated("Enable monetary qualification only in a fresh regtest datadir.")};
+        }
+    }
+    if (monetary_test && !has_mode &&
+        !chainman.m_blockman.m_block_tree_db->WriteFlag("rtnc-monetary-regtest-v2", true)) {
+        return {ChainstateLoadStatus::FAILURE, Untranslated("Cannot write monetary test mode marker.")};
+    }
+
     // Check for changed -prune state.  What we are concerned about is a user who has pruned blocks
     // in the past, but is now trying to run unpruned.
     if (chainman.m_blockman.m_have_pruned && !options.prune) {
@@ -170,6 +198,10 @@ ChainstateLoadResult LoadChainstate(ChainstateManager& chainman, const CacheSize
 
     // Load a chain created from a UTXO snapshot, if any exist.
     bool has_snapshot = chainman.DetectSnapshotChainstate();
+    if (has_snapshot && chainman.GetConsensus().rtnc_monetary_test) {
+        return {ChainstateLoadStatus::FAILURE_INCOMPATIBLE_DB,
+                Untranslated("Existing snapshots are not supported in monetary regtest qualification.")};
+    }
 
     if (has_snapshot && options.wipe_chainstate_db) {
         LogInfo("[snapshot] deleting snapshot chainstate due to reindexing");

@@ -11,6 +11,7 @@ add_executable(test_bitcoin
   amount_tests.cpp
   rtnc_subsidy_tests.cpp
   rtnc_primary_accounting_tests.cpp
+  rtnc_monetary_validation_tests.cpp
   argsman_tests.cpp
   arith_uint256_tests.cpp
   banman_tests.cpp

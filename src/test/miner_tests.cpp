@@ -243,7 +243,13 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
     // This tx can't be mined by itself
     tx.vin[0].prevout.hash = hashFreeTx2;
     tx.vout.resize(1);
-    feeToUse = blockMinFeeRate.GetFee(freeTxSize);
+    // After the sibling pays for the parent, this child must meet
+    // the mining minimum using its own actual virtual size.
+    const auto lowFeeChildSize = GetVirtualTransactionSize(CTransaction{tx});
+    feeToUse = blockMinFeeRate.GetFee(lowFeeChildSize);
+    BOOST_TEST_MESSAGE("Low-fee child: saved size=" << freeTxSize
+                       << ", actual vsize=" << lowFeeChildSize
+                       << ", fee=" << feeToUse);
     tx.vout[0].nValue = 5000000000LL - 100000000 - feeToUse;
     Txid hashLowFeeTx2 = tx.GetHash();
     AddToMempool(tx_mempool, entry.Fee(feeToUse).SpendsCoinbase(false).FromTx(tx));

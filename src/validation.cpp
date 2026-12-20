@@ -14,6 +14,7 @@
 #include <consensus/amount.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
+#include <consensus/rtnc_primary_accounting.h>
 #include <consensus/tx_check.h>
 #include <consensus/tx_verify.h>
 #include <consensus/validation.h>
@@ -1919,8 +1920,16 @@ PackageMempoolAcceptResult ProcessNewPackage(Chainstate& active_chainstate, CTxM
     return result;
 }
 
+static bool SameMoneyState(const Consensus::PrimaryMoneyState& a, const Consensus::PrimaryMoneyState& b)
+{
+    return a.primary_issued == b.primary_issued && a.outstanding == b.outstanding;
+}
+
 CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
 {
+    if (consensusParams.rtnc_monetary_test) {
+        return Consensus::GetPrimaryBlockSubsidy(nHeight).value_or(0);
+    }
     int halvings = nHeight / consensusParams.nSubsidyHalvingInterval;
     // Force block reward to zero when right shift is undefined.
     if (halvings >= 64)
@@ -2263,6 +2272,12 @@ DisconnectResult Chainstate::DisconnectBlock(const CBlock& block, const CBlockIn
 {
     AssertLockHeld(::cs_main);
     bool fClean = true;
+    if (m_chainman.GetConsensus().rtnc_monetary_test &&
+        (!pindex->m_verified_money_state || !pindex->pprev ||
+         !pindex->pprev->m_verified_money_state)) {
+        LogError("DisconnectBlock(): missing verified monetary state\n");
+        return DISCONNECT_FAILED;
+    }
 
     CBlockUndo blockUndo;
     if (!m_blockman.ReadBlockUndo(blockUndo, *pindex)) {
@@ -2375,6 +2390,111 @@ static unsigned int GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
 /** Apply the effects of this block (with given index) on the UTXO set represented by coins.
  *  Validity checks that depend on the UTXO set are also done; ConnectBlock()
  *  can fail if those validity checks fail (among other reasons). */
+// Numeric disk metadata is not promoted directly to verified state. Re-derive
+// it from the recorded, historically validated blocks and checked undo data.
+// This intentionally requires unpruned history in the experimental test mode.
+bool Chainstate::RestoreMonetaryState(const CBlockIndex* target, BlockValidationState& state)
+{
+    AssertLockHeld(cs_main);
+    if (!m_chainman.GetConsensus().rtnc_monetary_test) return true;
+    if (!target || !target->phashBlock) return state.Error("Missing monetary recovery target");
+    auto* current = m_blockman.LookupBlockIndex(target->GetBlockHash());
+    if (current != target) return state.Error("Monetary recovery target is not indexed");
+    if (current->m_verified_money_state) {
+        return Consensus::PrimaryMoneyRange(*current->m_verified_money_state) ||
+            state.Error("Verified monetary state is out of range");
+    }
+
+    std::vector<CBlockIndex*> path;
+    for (; current && !current->m_verified_money_state; current = current->pprev) {
+        if (m_chainman.m_interrupt) return state.Error("Monetary recovery interrupted");
+        if ((current->pprev && (current->nHeight <= 0 ||
+                               current->pprev->nHeight != current->nHeight - 1)) ||
+            (!current->pprev && (current->nHeight != 0 ||
+             current->GetBlockHash() != m_chainman.GetConsensus().hashGenesisBlock))) {
+            return state.Error("Invalid monetary recovery height linkage");
+        }
+        path.push_back(current);
+    }
+    std::optional<Consensus::PrimaryMoneyState> parent;
+    if (current) parent = current->m_verified_money_state;
+    if (parent && !Consensus::PrimaryMoneyRange(*parent)) {
+        return state.Error("Verified monetary recovery ancestor is out of range");
+    }
+    std::vector<std::pair<CBlockIndex*, Consensus::PrimaryMoneyState>> recovered;
+    for (auto it = path.rbegin(); it != path.rend(); ++it) {
+        auto* index = *it;
+        if (m_chainman.m_interrupt) return state.Error("Monetary recovery interrupted");
+        Consensus::PrimaryMoneyState next;
+        if (index->GetBlockHash() == m_chainman.GetConsensus().hashGenesisBlock) {
+            if (index->pprev || index->nHeight != 0) return state.Error("Invalid monetary genesis linkage");
+            // Only a fresh genesis can bootstrap a record-free state. A cold
+            // history above genesis must include its persisted zero record.
+            if (target->nHeight > 0 && !index->m_stored_money_state) {
+                return state.Error("Missing genesis monetary record; explicit reconstruction required");
+            }
+            next = {0, 0};
+        } else {
+            if (!parent || !index->pprev ||
+                (index->nStatus & BLOCK_VALID_MASK) < BLOCK_VALID_SCRIPTS ||
+                !index->m_stored_money_state) {
+                return state.Error("Missing validated monetary history; use a fresh test chain or explicit reconstruction");
+            }
+            CBlock block;
+            CBlockUndo undo;
+            if (!m_blockman.ReadBlock(block, *index) ||
+                !m_blockman.ReadBlockUndo(undo, *index)) {
+                return state.Error("Cannot read monetary recovery block/undo data");
+            }
+            BlockValidationState block_state;
+            if (!CheckBlock(block, block_state, m_chainman.GetConsensus()) ||
+                block.GetHash() != index->GetBlockHash() ||
+                block.hashPrevBlock != index->pprev->GetBlockHash() ||
+                undo.vtxundo.size() + 1 != block.vtx.size()) {
+                return state.Error("Invalid monetary recovery block or undo linkage");
+            }
+            CAmount fees{0};
+            for (std::size_t tx_index = 1; tx_index < block.vtx.size(); ++tx_index) {
+                const auto& tx = *block.vtx[tx_index];
+                const auto& inputs = undo.vtxundo[tx_index - 1].vprevout;
+                if (inputs.size() != tx.vin.size()) return state.Error("Monetary undo input count mismatch");
+                CAmount value_in{0};
+                for (const auto& coin : inputs) {
+                    const auto value = coin.out.nValue;
+                    if (!MoneyRange(value) || value > MAX_MONEY - value_in) {
+                        return state.Error("Monetary undo input amount out of range");
+                    }
+                    value_in += value;
+                }
+                const CAmount value_out = tx.GetValueOut();
+                if (value_out > value_in || value_in - value_out > MAX_MONEY - fees) {
+                    return state.Error("Monetary recovery fee out of range");
+                }
+                fees += value_in - value_out;
+            }
+            const auto transition = Consensus::EvaluatePrimaryReward(
+                parent, index->nHeight, fees, block.vtx[0]->GetValueOut());
+            if (!transition) return state.Error("Monetary recovery transition is invalid");
+            next = transition->next;
+        }
+        if (index->m_stored_money_state &&
+            !SameMoneyState(*index->m_stored_money_state, next)) {
+            return state.Error("Stored monetary counters disagree with validated history");
+        }
+        recovered.emplace_back(index, next);
+        parent = next;
+    }
+    // Publish only after the complete requested ancestry is consistent.
+    for (const auto& [index, value] : recovered) {
+        index->m_verified_money_state = value;
+        if (!index->m_stored_money_state) {
+            index->RaiseValidity(BLOCK_VALID_SCRIPTS);
+            m_blockman.m_dirty_blockindex.insert(index);
+        }
+    }
+    return true;
+}
+
 bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, CBlockIndex* pindex,
                                CCoinsViewCache& view, bool fJustCheck)
 {
@@ -2413,6 +2533,13 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
 
     // verify that the view's current state corresponds to the previous block
     uint256 hashPrevBlock = pindex->pprev == nullptr ? uint256() : pindex->pprev->GetBlockHash();
+    if (params.GetConsensus().rtnc_monetary_test &&
+        (hashPrevBlock != view.GetBestBlock() ||
+         (block_hash != params.GetConsensus().hashGenesisBlock &&
+          (!pindex->pprev || pindex->nHeight <= 0 ||
+           pindex->pprev->nHeight != pindex->nHeight - 1)))) {
+        return state.Error("Monetary block context does not match its parent view");
+    }
     assert(hashPrevBlock == view.GetBestBlock());
 
     m_chainman.num_blocks_total++;
@@ -2420,8 +2547,19 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
     // Special case for the genesis block, skipping connection of its transactions
     // (its coinbase is unspendable)
     if (block_hash == params.GetConsensus().hashGenesisBlock) {
-        if (!fJustCheck)
-            view.SetBestBlock(pindex->GetBlockHash());
+        if (params.GetConsensus().rtnc_monetary_test) {
+            const Consensus::PrimaryMoneyState zero{0, 0};
+            if ((pindex->m_stored_money_state && !SameMoneyState(*pindex->m_stored_money_state, zero)) ||
+                (pindex->m_verified_money_state && !SameMoneyState(*pindex->m_verified_money_state, zero))) {
+                return state.Error("Genesis monetary state is not zero");
+            }
+            if (!fJustCheck) {
+                pindex->m_verified_money_state = zero;
+                pindex->RaiseValidity(BLOCK_VALID_SCRIPTS);
+                m_blockman.m_dirty_blockindex.insert(pindex);
+            }
+        }
+        if (!fJustCheck) view.SetBestBlock(pindex->GetBlockHash());
         return true;
     }
 
@@ -2673,10 +2811,37 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
              Ticks<SecondsDouble>(m_chainman.time_connect),
              Ticks<MillisecondsDouble>(m_chainman.time_connect) / m_chainman.num_blocks_total);
 
-    CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus());
-    if (block.vtx[0]->GetValueOut() > blockReward && state.IsValid()) {
-        state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
-                      strprintf("coinbase pays too much (actual=%d vs limit=%d)", block.vtx[0]->GetValueOut(), blockReward));
+    std::optional<Consensus::PrimaryMoneyState> monetary_next;
+    if (params.GetConsensus().rtnc_monetary_test && state.IsValid()) {
+        const std::optional<Consensus::PrimaryMoneyState> parent = pindex->pprev
+            ? pindex->pprev->m_verified_money_state : std::nullopt;
+        const auto allowance = Consensus::GetPrimaryRewardAllowance(parent, pindex->nHeight, nFees);
+        if (!allowance) {
+            state.Error("Missing or inconsistent verified parent monetary state");
+        } else if (block.vtx[0]->GetValueOut() > allowance->coinbase_limit) {
+            state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
+                          "coinbase exceeds the clipped monetary reward allowance");
+        } else {
+            const auto transition = Consensus::EvaluatePrimaryReward(
+                parent, pindex->nHeight, nFees, block.vtx[0]->GetValueOut());
+            if (!transition) {
+                state.Error("Primary monetary transition failed");
+            } else {
+                monetary_next = transition->next;
+                if ((pindex->m_stored_money_state &&
+                     !SameMoneyState(*pindex->m_stored_money_state, *monetary_next)) ||
+                    (pindex->m_verified_money_state &&
+                     !SameMoneyState(*pindex->m_verified_money_state, *monetary_next))) {
+                    state.Error("Existing monetary counters disagree with block validation");
+                }
+            }
+        }
+    } else if (!params.GetConsensus().rtnc_monetary_test) {
+        CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus());
+        if (block.vtx[0]->GetValueOut() > blockReward && state.IsValid()) {
+            state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount",
+                          strprintf("coinbase pays too much (actual=%d vs limit=%d)", block.vtx[0]->GetValueOut(), blockReward));
+        }
     }
     if (control) {
         auto parallel_result = control->Complete();
@@ -2713,6 +2878,11 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
 
     if (!pindex->IsValid(BLOCK_VALID_SCRIPTS)) {
         pindex->RaiseValidity(BLOCK_VALID_SCRIPTS);
+        m_blockman.m_dirty_blockindex.insert(pindex);
+    }
+
+    if (monetary_next) {
+        pindex->m_verified_money_state = *monetary_next;
         m_blockman.m_dirty_blockindex.insert(pindex);
     }
 
@@ -2850,6 +3020,9 @@ bool Chainstate::FlushStateToDisk(
                 // TODO: Handle return error, or add detailed comment why it is
                 // safe to not return an error upon failure.
                 if (!m_blockman.FlushChainstateBlockFile(m_chain.Height())) {
+                    if (m_chainman.GetConsensus().rtnc_monetary_test) {
+                        return FatalError(m_chainman.GetNotifications(), state, _("Failed to flush monetary block and undo data."));
+                    }
                     LogPrintLevel(BCLog::VALIDATION, BCLog::Level::Warning, "%s: Failed to flush block file.\n", __func__);
                 }
             }
@@ -3121,6 +3294,9 @@ bool Chainstate::ConnectTip(
     if (m_mempool) AssertLockHeld(m_mempool->cs);
 
     assert(pindexNew->pprev == m_chain.Tip());
+    if (m_chainman.GetConsensus().rtnc_monetary_test && pindexNew->pprev &&
+        !RestoreMonetaryState(pindexNew->pprev, state)) return false;
+
     // Read block from disk.
     const auto time_1{SteadyClock::now()};
     if (!block_to_connect) {
@@ -4647,6 +4823,13 @@ bool Chainstate::LoadChainTip()
     AssertLockHeld(cs_main);
     const CCoinsViewCache& coins_cache = CoinsTip();
     assert(!coins_cache.GetBestBlock().IsNull()); // Never called when the coins view is empty
+    if (m_chainman.GetConsensus().rtnc_monetary_test) {
+        BlockValidationState monetary_state;
+        if (!RestoreMonetaryState(m_blockman.LookupBlockIndex(coins_cache.GetBestBlock()), monetary_state)) {
+            LogError("LoadChainTip(): %s\n", monetary_state.ToString());
+            return false;
+        }
+    }
     const CBlockIndex* tip = m_chain.Tip();
 
     if (tip && tip->GetBlockHash() == coins_cache.GetBestBlock()) {
@@ -4834,6 +5017,13 @@ VerifyDBResult CVerifyDB::VerifyDB(
 bool Chainstate::RollforwardBlock(const CBlockIndex* pindex, CCoinsViewCache& inputs)
 {
     AssertLockHeld(cs_main);
+    if (m_chainman.GetConsensus().rtnc_monetary_test) {
+        BlockValidationState monetary_state;
+        if (!RestoreMonetaryState(pindex, monetary_state)) {
+            LogError("RollforwardBlock(): %s\n", monetary_state.ToString());
+            return false;
+        }
+    }
     // TODO: merge with ConnectBlock
     CBlock block;
     if (!m_blockman.ReadBlock(block, *pindex)) {
@@ -4888,6 +5078,15 @@ bool Chainstate::ReplayBlocks()
         pindexOld = &(m_blockman.m_block_index[hashHeads[1]]);
         pindexFork = LastCommonAncestor(pindexOld, pindexNew);
         assert(pindexFork != nullptr);
+    }
+
+    if (m_chainman.GetConsensus().rtnc_monetary_test) {
+        BlockValidationState monetary_state;
+        if (!RestoreMonetaryState(pindexNew, monetary_state) ||
+            (pindexOld && !RestoreMonetaryState(pindexOld, monetary_state))) {
+            LogError("ReplayBlocks(): %s\n", monetary_state.ToString());
+            return false;
+        }
     }
 
     // Rollback along the old branch.
@@ -5678,6 +5877,9 @@ util::Result<CBlockIndex*> ChainstateManager::ActivateSnapshot(
         const SnapshotMetadata& metadata,
         bool in_memory)
 {
+    if (GetConsensus().rtnc_monetary_test) {
+        return util::Error{Untranslated("Snapshots are not supported in monetary regtest qualification.")};
+    }
     uint256 base_blockhash = metadata.m_base_blockhash;
 
     if (this->SnapshotBlockhash()) {

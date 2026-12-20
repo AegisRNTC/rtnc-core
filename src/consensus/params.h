@@ -83,6 +83,8 @@ struct BIP9Deployment {
 struct Params {
     uint256 hashGenesisBlock;
     int nSubsidyHalvingInterval;
+    /** Opt-in isolated regtest qualification; never enabled by public-network constructors. */
+    bool rtnc_monetary_test{false};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

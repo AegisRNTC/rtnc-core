@@ -731,6 +731,10 @@ public:
         EXCLUSIVE_LOCKS_REQUIRED(!m_chainstate_mutex)
         LOCKS_EXCLUDED(::cs_main);
 
+    /** Re-derive monetary metadata for an indexed ancestry in the opt-in test mode. */
+    bool RestoreMonetaryState(const CBlockIndex* target, BlockValidationState& state)
+        EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
+
     // Block (dis)connection on a given view:
     DisconnectResult DisconnectBlock(const CBlock& block, const CBlockIndex* pindex, CCoinsViewCache& view)
         EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
