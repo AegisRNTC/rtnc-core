@@ -125,3 +125,19 @@ Second-computer mining and outside-account access remain unqualified.
 Result: PASS for observed second-computer installed mining,
 wallet reward recognition, and coordinator acceptance.
 Outside-account access and sustained multi-miner operation remain unqualified.
+
+## Short simultaneous-miner check
+
+- Desktop and laptop test miners ran concurrently from height 132.
+- Operator reported three new blocks from each miner.
+- Laptop session counter also included one block from the previous test.
+- Chain advanced six blocks to height 138.
+- Laptop and Ubuntu coordinator reported only the active chain tip
+  and both returned true from verifychain 4 0.
+- Matching state:
+  tip 0146b36513a6ddd721a65c7613835542a9555611797af99cde8794518d5871cd
+  UTXO hash e19eb4c599b700005eede897e2cb8c6966e024598408589f46267447f18e491a
+  supply 144366.26381958 RTNC; 140 UTXOs.
+
+Result: PASS for this short concurrent-mining run and observed agreement.
+No competing branch was demonstrated; sustained operation remains unqualified.
