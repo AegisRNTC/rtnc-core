@@ -75,6 +75,8 @@ def compare_stream(stream, heights, oracle, progress):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
+    parser.add_argument('--core', action='store_true',
+                        help='Compile and qualify the reusable core function')
     args = parser.parse_args()
     started = time.monotonic()
     schedule = Schedule()  # Verifies frozen table SHA256 before any build.
@@ -93,7 +95,12 @@ def main():
         binary = root / ('issuance-check.exe' if os.name == 'nt' else 'issuance-check')
         fixture = root / 'integer-fixture.txt'
         write_fixture(fixture, schedule, queries)
-        subprocess.run(compiler + ['-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror',
+        core_src = source.resolve().parents[1] / 'src'
+        core_flags = (['-DRTNC_CHECK_PRIMARY_CORE', '-I', str(core_src),
+                       str(core_src / 'consensus/rtnc_subsidy.cpp')]
+                      if args.core else [])
+        print('Arithmetic target: '+('compiled core' if args.core else 'standalone reference'), flush=True)
+        subprocess.run(compiler + core_flags + ['-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror',
                        '-fsanitize=undefined', '-fno-sanitize-recover=undefined',
                        str(source), '-o', str(binary)], check=True)
         print(f'Comparing {len(heights):,} heights against the frozen Python reader.', flush=True)
@@ -115,7 +122,7 @@ def main():
     else:
         print('Every primary block checked; all four cumulative totals exact.')
         print('Non-increasing rewards; final primary reward exactly 0.75 RTNC.')
-    print('Standalone qualification only; consensus and chain data remain unchanged.')
+    print('Qualification only; no active mining or validation call sites changed.')
 
 
 if __name__ == '__main__':

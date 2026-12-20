@@ -12,14 +12,18 @@
 #include <string>
 #include <vector>
 
+#ifdef RTNC_CHECK_PRIMARY_CORE
+#include <consensus/rtnc_subsidy.h>
+#endif
+
 #ifndef __SIZEOF_INT128__
 #error This standalone qualification tool requires signed 128-bit integers.
 #endif
 
 using Amount = std::int64_t;
 using Wide = __int128;
-constexpr Amount COIN = 100000000;
-constexpr Amount MAX_MONEY = 10000000000LL * COIN;
+constexpr Amount REFERENCE_COIN = 100000000;
+constexpr Amount REFERENCE_MAX_MONEY = 10000000000LL * REFERENCE_COIN;
 constexpr Amount END = 42076800;
 constexpr Amount FINAL = 75000000;
 
@@ -59,14 +63,14 @@ struct Schedule {
             Require(static_cast<bool>(input >> value), "truncated or malformed fixture");
             return value;
         };
-        Require(read() == 1 && read() == END && read() == COIN && read() == FINAL,
+        Require(read() == 1 && read() == END && read() == REFERENCE_COIN && read() == FINAL,
                 "unexpected fixture version or monetary constants");
         const Amount knot_count = read();
         Require(knot_count == 14613, "unexpected knot count");
         for (Amount i = 0; i < knot_count; ++i) {
             const Amount x = read();
             const Amount value = read();
-            Require(x >= 0 && x < END && value >= FINAL && value <= MAX_MONEY,
+            Require(x >= 0 && x < END && value >= FINAL && value <= REFERENCE_MAX_MONEY,
                     "knot range");
             if (!knots.empty()) {
                 Require(x > knots.back().x && value <= knots.back().reward,
@@ -86,7 +90,7 @@ struct Schedule {
             const Amount delta = read();
             Require(previous_hi <= lo && lo < hi && hi < END - 1,
                     "correction window order");
-            Require(delta >= -MAX_MONEY && delta <= MAX_MONEY,
+            Require(delta >= -REFERENCE_MAX_MONEY && delta <= REFERENCE_MAX_MONEY,
                     "correction magnitude");
             corrections.push_back({lo, hi, delta});
             previous_hi = hi;
@@ -116,6 +120,11 @@ struct Schedule {
 
     Amount Reward(Amount height) const
     {
+#ifdef RTNC_CHECK_PRIMARY_CORE
+        const auto value = Consensus::GetPrimaryBlockSubsidy(height);
+        Require(value.has_value(), "negative height");
+        return *value;
+#else
         Require(height >= 0, "negative height");
         if (height == 0 || height > END) return 0;
         const Amount x = height - 1;
@@ -130,8 +139,9 @@ struct Schedule {
         }
         const Amount value = Narrow(base + CorrectionPrefix(height) -
                                     CorrectionPrefix(height - 1));
-        Require(value >= FINAL && value <= MAX_MONEY, "primary reward range");
+        Require(value >= FINAL && value <= REFERENCE_MAX_MONEY, "primary reward range");
         return value;
+#endif
     }
 };
 
@@ -159,9 +169,9 @@ int main(int argc, char** argv)
                 Require(q * d <= n && (q + 1) * d > n, "signed floor division");
             }
         }
-        Require(FloorDiv(-Wide{MAX_MONEY} * END, END) == -Wide{MAX_MONEY},
+        Require(FloorDiv(-Wide{REFERENCE_MAX_MONEY} * END, END) == -Wide{REFERENCE_MAX_MONEY},
                 "wide negative product");
-        Require(Narrow(Wide{MAX_MONEY}) == MAX_MONEY, "amount narrowing boundary");
+        Require(Narrow(Wide{REFERENCE_MAX_MONEY}) == REFERENCE_MAX_MONEY, "amount narrowing boundary");
         bool overflow_rejected = false;
         try { (void)Narrow(Wide{std::numeric_limits<Amount>::max()} + 1); }
         catch (const std::runtime_error&) { overflow_rejected = true; }
@@ -189,7 +199,7 @@ int main(int argc, char** argv)
                 const Amount value = schedule.Reward(height);
                 if (height > 0 && height <= END) {
                     Require(value <= previous, "reward increase at height " + std::to_string(height));
-                    Require(value <= MAX_MONEY - total, "cumulative primary range");
+                    Require(value <= REFERENCE_MAX_MONEY - total, "cumulative primary range");
                     total += value;
                     previous = value;
                     if (milestone < heights.size() && height == heights[milestone]) {
