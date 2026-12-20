@@ -85,6 +85,47 @@ class RTNCMonetarySyncTest(BitcoinTestFramework):
         self.generatetodescriptor(self.nodes[1], 2, descriptor)
         self.check_agreement(11)
 
+        self.log.info("Disconnect nodes and mine competing branches")
+        self.disconnect_nodes(0, 1)
+        for node in self.nodes:
+            assert_equal(len(node.getpeerinfo()), 0)
+        common_tip = self.nodes[0].getbestblockhash()
+        assert_equal(self.nodes[1].getbestblockhash(), common_tip)
+
+        losing_blocks = self.generatetodescriptor(
+            self.nodes[0], 2, descriptor, sync_fun=self.no_op)
+        other_descriptor = self.nodes[1].getdescriptorinfo("raw(52)")["descriptor"]
+        winning_blocks = self.generatetodescriptor(
+            self.nodes[1], 3, other_descriptor, sync_fun=self.no_op)
+
+        assert_equal(self.nodes[0].getblockcount(), 13)
+        assert_equal(self.nodes[1].getblockcount(), 14)
+        assert_equal(self.nodes[0].getblockhash(11), common_tip)
+        assert_equal(self.nodes[1].getblockhash(11), common_tip)
+        assert_equal(losing_blocks[0] != winning_blocks[0], True)
+
+        losing_txids = [
+            self.nodes[0].getblock(block_hash, 2)["tx"][0]["txid"]
+            for block_hash in losing_blocks
+        ]
+        losing_work = int(self.nodes[0].getblockheader(losing_blocks[-1])["chainwork"], 16)
+        winning_work = int(self.nodes[1].getblockheader(winning_blocks[-1])["chainwork"], 16)
+        assert_equal(winning_work > losing_work, True)
+
+        self.log.info("Reconnect and verify reorganization to the higher-work branch")
+        self.connect_nodes(0, 1)
+        self.check_agreement(14)
+        for node in self.nodes:
+            assert_equal(node.getbestblockhash(), winning_blocks[-1])
+            for txid in losing_txids:
+                assert_equal(node.gettxout(txid, 0, True), None)
+
+        self.log.info("Restart the reorganized node and verify monetary recovery")
+        self.restart_node(0)
+        assert_equal(self.nodes[0].getbestblockhash(), winning_blocks[-1])
+        self.connect_nodes(0, 1)
+        self.check_agreement(14)
+
 
 if __name__ == "__main__":
     RTNCMonetarySyncTest(__file__).main()
