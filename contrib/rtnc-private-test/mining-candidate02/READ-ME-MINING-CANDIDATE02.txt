@@ -1,0 +1,60 @@
+RTNC PRIVATE TEST MINING - CANDIDATE 0.2 SOURCE
+
+Uncompiled, unqualified development source. Test locally before distribution.
+Uses the existing tested rtncd.exe and rtnc-cli.exe; no daemon changes.
+This is paced regtest block generation, not the final CPU/GPU algorithm.
+
+SETUP FOR COORDINATOR
+Extract RTNCPrivateTestMining.cs beside the Windows candidate's bin folder.
+Compile to RTNCPrivateTestMining.exe with the Windows Framework C# compiler.
+References: System.Windows.Forms.dll, System.Drawing.dll,
+System.Web.Extensions.dll. Target: winexe; platform: x64.
+Existing candidate 0.1 remains separate and does not need to be replaced.
+
+NEW PROFILE
+Data: %LOCALAPPDATA%/RTNC/PrivateTestCandidate02
+RPC: localhost:19483 (cookie authentication)
+Coordinator: 100.74.235.28:19444, via Tailscale
+Wallet: rtnc-private-test-mining, descriptors by daemon default
+One wallet-owned bech32 test payout address is retained in the profile.
+An RPC-consistent test wallet backup is made before that address is saved.
+Backups under wallet-backups contain PRIVATE KEYS; keep them private.
+Wallet support is enabled only for this candidate's separate test node.
+
+CONTROLS
+Start: starts the separate node and synchronizes; mining stays OFF.
+Start Test Mining: explicitly requests paced test mining.
+Stop Test Mining: prevents new requests; an in-flight request may finish.
+Stop: stops test mining scheduling and requests orderly node shutdown.
+Closing: disables mining scheduling, then asks to stop the node and close.
+If an operation is in progress, close reports that you must wait and retry.
+No forced daemon termination, changes to security policy, or services.
+
+WORK LIMITS AND STATUS
+Only one operation is dispatched at a time by the launcher.
+Each generation call requests at most ONE block and maxtries=10000.
+Wait at least 30 seconds after a successful call before sending another.
+This is a per-computer pacing interval, NOT a 30-second consensus target.
+Multiple miners can create a faster combined block stream and competing tips.
+maxtries limits nonce-search iterations, not total CPU time or CPU percentage.
+No local hashrate measurement is implemented.
+Pause when RPC reports zero peers or incomplete synchronization; retry
+readiness after 5 seconds. Peer-loss detection may lag a real outage.
+Mining resumes after readiness returns only if it was still requested.
+RPC errors or unknown results STOP test mining; no automatic mutating retry.
+The session block counter counts returned hashes; blocks can later reorganize.
+Neither mining intent nor session counters survive closing the application.
+
+QUALIFICATION TO PERFORM
+1. Compile, start a new node, synchronize, compare state with coordinator.
+2. Start test mining and verify a wallet-owned coinbase and peer acceptance.
+3. Stop test mining and confirm the block count does not keep increasing
+   from this node. Other miners may still advance the network.
+4. Verify only one generation request runs at a time, including repeated clicks.
+5. Check disconnected/unsynchronized startup, pause and recovery, and error stop.
+6. Restart and confirm mining stays off, payout ownership is retained,
+   wallet history is intact, and test wallet backup can restore separately.
+7. Review diagnostics, close behavior and wallet confidentiality.
+
+Installer 0.2 is not supplied. Candidate 0.1 participants remain validators
+until the mining candidate and its packaging have been qualified.
