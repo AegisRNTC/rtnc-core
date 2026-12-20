@@ -91,7 +91,7 @@ namespace RTNCPrivateTest
             stop.Click += async delegate { miningRequested = false; await RunAction(StopNode); };
             mine.Click += async delegate
             {
-                if (busy) return;
+                if (busy || miningRequested) return;
                 miningRequested = true; walletPrepared = false; nextMiningAt = 0;
                 await RunAction(MiningCycle);
             };

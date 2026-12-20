@@ -65,3 +65,17 @@ Spending from the restored wallet remains untested.
 Result: PASS for observed pacing in this run and coordinator acceptance.
 These are local acceptance timestamps, not direct request-dispatch timings.
 Launcher pacing does not establish the consensus block interval.
+
+## Repeated Start Test Mining clicks
+
+- Added a guard that ignores Start Test Mining while already requested.
+- Recompiled candidate successfully on Windows.
+- Operator clicked Start Test Mining again twice after the first block.
+- Observed acceptance timestamps:
+  height 128 at 2026-12-20T20:56:14Z
+  height 129 at 2026-12-20T20:56:45Z
+  height 130 at 2026-12-20T20:57:16Z
+- Both gaps were 31 seconds.
+- Operator confirmed three blocks found and test mining off afterward.
+
+Result: PASS for observed repeated-start pacing regression.
