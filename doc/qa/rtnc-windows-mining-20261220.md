@@ -49,3 +49,19 @@ This used local P2P disable/enable, not a physical internet outage.
 Result: PASS for observed restart persistence, mining-off default,
 and recovery of later mining rewards from the automatic backup.
 Spending from the restored wallet remains untested.
+
+## Controlled three-block pacing check
+
+- Operator reported three blocks found, then stopped test mining.
+- Candidate log recorded:
+  height 125 at 2026-12-20T20:50:15Z
+  height 126 at 2026-12-20T20:50:46Z
+  height 127 at 2026-12-20T20:51:17Z
+- Both observed acceptance intervals were 31 seconds.
+- Ubuntu coordinator reached height 127 with matching tip:
+  27ce294e5bf7321dcebd70b60849d8e67cd6a93649fa912dd847d8d622d0ac63
+- Coordinator verifychain 4 0 returned true.
+
+Result: PASS for observed pacing in this run and coordinator acceptance.
+These are local acceptance timestamps, not direct request-dispatch timings.
+Launcher pacing does not establish the consensus block interval.
