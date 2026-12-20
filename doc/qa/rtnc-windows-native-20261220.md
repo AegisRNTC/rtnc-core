@@ -97,3 +97,13 @@ untested. Candidate does not include mining.
 Result: PASS for observed outage indication and peer reconnection.
 No new blocks were mined during this interruption.
 Detection and recovery times were not measured.
+
+## Installed laptop: block propagation after reconnection
+
+- Desktop mined block 122.
+- Windows laptop advanced to height 122 with one peer, without restart.
+- Laptop best-block hash matched:
+  15407c236792b9500ff96850f0875ea4e1407ed889b638c94a351a17760ddd52
+- Laptop verifychain 4 0 returned true.
+
+Result: PASS for observed block propagation and validation after reconnection.
