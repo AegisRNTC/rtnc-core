@@ -15,3 +15,20 @@ Result: PASS for these observed initial test-mining scenarios.
 Pacing, pause/resume, repeated clicks, restart, wallet-backup restoration,
 and error handling still require qualification.
 This is regtest generation, not the final RTNC mining algorithm.
+
+## Peer-network pause and automatic resume
+
+- Candidate 0.2 peer networking disabled using setnetworkactive false.
+- Start Test Mining displayed paused because the node reported no peers.
+- Height remained 123 with zero peers.
+- Networking restored using setnetworkactive true.
+- Mining resumed without another Start Test Mining click.
+- Operator stopped mining with session counter 2 and mining off.
+- Windows and Ubuntu matched at height 124:
+  tip 26bb1d2299ece2d099a5cf2a264e1d27e66544b9c1d0f0a31b3937915631c7b0
+  UTXO hash f6e70552afa44cc8f705b0ca73c260b8421fb3044c4171ecb15f8d541f2d9026
+  supply 129720.41891180 RTNC; 126 UTXOs.
+- Both nodes returned true from verifychain 4 0.
+
+Result: PASS for observed pause on zero peers and automatic mining resume.
+This used local P2P disable/enable, not a physical internet outage.
