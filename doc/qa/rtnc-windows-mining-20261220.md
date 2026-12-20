@@ -79,3 +79,20 @@ Launcher pacing does not establish the consensus block interval.
 - Operator confirmed three blocks found and test mining off afterward.
 
 Result: PASS for observed repeated-start pacing regression.
+
+## Installed mining candidate 0.2
+
+- Installer built with NSIS warnings treated as errors; checksum passed.
+- Running launcher path verified under LocalAppData/Programs/
+  RTNC-PrivateTest-Candidate02.
+- Installed launcher connected at height 130 with one peer.
+- Operator started test mining and reported one block found at height 131.
+- Mining wallet reported 9415.18638277 RTNC in immature rewards.
+- Windows and Ubuntu coordinator matched at height 131:
+  tip 2a3b9a3865a52f4759c35864c12b55bab06f50a1282c436a15634a3ee2387500
+  UTXO hash 572a89a40533b98b614f63535ae324b5c393a1624d17ba74480410dba13a8a23
+  supply 137043.34158990 RTNC; 133 UTXOs.
+- Both nodes returned true from verifychain 4 0.
+
+Result: PASS for observed installed-candidate mining and coordinator acceptance.
+Candidate 0.2 uninstall preservation and second-computer mining remain untested.
