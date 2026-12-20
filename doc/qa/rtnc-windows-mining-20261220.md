@@ -96,3 +96,16 @@ Result: PASS for observed repeated-start pacing regression.
 
 Result: PASS for observed installed-candidate mining and coordinator acceptance.
 Candidate 0.2 uninstall preservation and second-computer mining remain untested.
+
+## Candidate 0.2 uninstall and reinstall preservation
+
+- Candidate node stopped before uninstall.
+- All 26 data-file paths and SHA256 hashes matched before and after uninstall.
+- Installed launcher was removed; dedicated data folder remained.
+- Reinstalled launcher connected at height 131 with one peer.
+- Mining remained off after reinstall.
+- Original mining wallet loaded and retained 9415.18638277 RTNC
+  in immature rewards at height 131.
+
+Result: PASS for observed uninstall data preservation and reinstall recovery.
+Second-computer mining and outside-account access remain unqualified.
