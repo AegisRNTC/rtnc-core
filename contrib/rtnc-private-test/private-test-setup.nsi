@@ -38,7 +38,7 @@ Section "Private-test launcher"
   CreateShortcut "$SMPROGRAMS\RTNC Private Test Candidate\Uninstall.lnk" "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "DisplayName" "RTNC Private Test Candidate 0.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "DisplayVersion" "0.1"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "UninstallString" '$"$INSTDIR\uninstall.exe$"'
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "UninstallString" '$\"$INSTDIR\uninstall.exe$\"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RTNCPrivateTestCandidate01" "NoRepair" 1
 SectionEnd
