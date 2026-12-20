@@ -68,3 +68,21 @@ Windows wallet, GUI and simplified installer checks remain outstanding.
 Result: PASS for these manually observed launcher and installer scenarios.
 Independent participant setup, fresh-machine prerequisites, failure paths,
 and sustained operation remain unqualified. Mining is not included.
+
+## Installed package on a second physical computer
+
+- Candidate installer installed on the laptop's Windows system.
+- Laptop Ubuntu VM was not required for this test.
+- Windows Tailscale login established access to the coordinator.
+- Launcher synchronized to height 121 with one peer.
+- Laptop state matched the recorded desktop state:
+  tip 43ae0dff845a69a2ebc2616b53b6cf8bf5174a9176c2546a9974c99518038f6a
+  UTXO hash 2b3797cf4d386a3bea82333d0c7a8f141a6a7f266c17c23f2cf39137eeabb102
+  supply 126582.02334106 RTNC; 123 UTXOs.
+- Laptop verifychain 4 0 returned true.
+- Installed launcher Stop/Start returned to height 121 and one peer.
+
+Result: PASS for observed second-computer installation, synchronization,
+state agreement, and launcher Stop/Start.
+Third-party account invitations and independent participant setup remain
+untested. Candidate does not include mining.
