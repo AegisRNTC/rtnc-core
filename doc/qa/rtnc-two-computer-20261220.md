@@ -28,3 +28,15 @@ Evidence basis: operator-pasted RPC outputs from both computers.
 Scope: short remote synchronization and orderly restart/catch-up test.
 Does not qualify sustained operation, physical power loss, public peer
 discovery, final mining rules, or production readiness.
+
+## Reverse outage and recovery
+
+- Desktop stopped at height 10.
+- Laptop reported zero peers and mined four blocks to height 14.
+- Desktop restarted using its existing test datadir and caught up.
+- Both nodes returned true from verifychain 4 0 at height 14.
+- Both reported 14 UTXOs and 14645.86079475 RTNC.
+- Matching tip: 4f1cc7e5e589a1e01c3f3062cfd7be0acc950a7d2111f372b6d08d07f10e8db8
+- Matching UTXO hash: daa28b64d148813cb648f8d6b2afb64c0c59f29c70b3264dd35e06e62795599e
+
+Result: PASS for orderly outage and catch-up in both directions.
