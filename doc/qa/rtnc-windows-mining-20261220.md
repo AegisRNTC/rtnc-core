@@ -174,3 +174,19 @@ This does not demonstrate increasing difficulty or qualify production timing.
 Result: PASS for observed agreement after this 96-block concurrent run
 and recognition of matured mining rewards in both wallets.
 Elapsed run duration was not measured. This is not multi-day qualification.
+
+## Spending matured rewards from the installed mining wallet
+
+- Desktop Windows mining wallet sent 10 RTNC to a new laptop wallet address.
+- Send used explicit fee_rate=10 atomic units/vB.
+- Laptop observed the transaction in its mempool and wallet with
+  amount 10 RTNC and zero confirmations.
+- Coordinator generated the confirmation block.
+- Laptop reported one confirmation at height 241.
+- Transaction:
+  f25f89f3e898a4311d1a7bc71fe24f74a5f01340484844fa1150a181d2573490
+- Confirmation block:
+  36d6af342a0a8a2ce008aa80ea3866908195f03364e881b5fbad02292d678da9
+
+Result: PASS for observed spending, relay and confirmation of matured
+mining-wallet funds between the two installed Windows nodes.
