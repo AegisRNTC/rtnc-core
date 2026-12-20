@@ -26,3 +26,25 @@ Limitations:
 - Windows networking, wallet operations, GUI and installer remain unqualified.
 - GUI filename and some help links retain upstream Bitcoin branding.
 - Candidate private-test build; not production-qualified.
+
+## Windows–Linux synchronization and block exchange
+
+- Windows host and Ubuntu VM ran on the same physical desktop.
+- Connection used Tailscale; initial connectivity used DERP relay.
+- A separate fresh Windows monetary-test datadir synchronized to
+  Linux height 119, including the earlier wallet transactions.
+- Windows mined block 120, accepted by Linux.
+- Linux mined block 121, accepted by Windows.
+- Linux verifychain passed at height 120.
+- Windows verifychain passed at heights 119 and 121.
+
+Matching state at height 121:
+- Tip: 43ae0dff845a69a2ebc2616b53b6cf8bf5174a9176c2546a9974c99518038f6a
+- UTXO hash: 2b3797cf4d386a3bea82333d0c7a8f141a6a7f266c17c23f2cf39137eeabb102
+- Outstanding supply: 126582.02334106 RTNC
+- UTXO count: 123
+
+Result: PASS for initial synchronization and block exchange both ways.
+This qualifies the observed Windows–Linux scenarios, not Windows
+networking across separate physical computers or sustained operation.
+Windows wallet, GUI and simplified installer checks remain outstanding.
