@@ -141,3 +141,18 @@ Outside-account access and sustained multi-miner operation remain unqualified.
 
 Result: PASS for this short concurrent-mining run and observed agreement.
 No competing branch was demonstrated; sustained operation remains unqualified.
+
+## First difficulty boundary: capped-target case
+
+- App mining stopped at height 143.
+- Genesis timestamp: 1707320000; block-143 timestamp: 1797802458.
+- Both headers used bits 207fffff.
+- Elapsed time exceeded the retarget upper bound; expected target
+  was capped at the regtest proof-of-work limit.
+- Coordinator generated block 144 with bits 207fffff, as expected.
+- Laptop reported the matching block-144 hash:
+  035b26d65918fb4a81e5736f84089164e2e2d205131e97a7d6dcc12eea23f393
+- Laptop verifychain 4 0 returned true.
+
+Result: PASS for this capped-target boundary and laptop acceptance.
+This does not demonstrate increasing difficulty or qualify production timing.
