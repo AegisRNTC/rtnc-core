@@ -86,3 +86,14 @@ Result: PASS for observed second-computer installation, synchronization,
 state agreement, and launcher Stop/Start.
 Third-party account invitations and independent participant setup remain
 untested. Candidate does not include mining.
+
+## Installed laptop launcher: temporary connection outage
+
+- Windows Tailscale disconnected while the laptop RTNC node stayed running.
+- Launcher displayed Waiting for test peer, height 121, zero peers.
+- After Tailscale reconnected, operator reported height 121 and one peer.
+- No launcher Stop/Start was used during recovery.
+
+Result: PASS for observed outage indication and peer reconnection.
+No new blocks were mined during this interruption.
+Detection and recovery times were not measured.
