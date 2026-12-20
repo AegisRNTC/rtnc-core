@@ -109,3 +109,19 @@ Candidate 0.2 uninstall preservation and second-computer mining remain untested.
 
 Result: PASS for observed uninstall data preservation and reinstall recovery.
 Second-computer mining and outside-account access remain unqualified.
+
+## Installed mining candidate on laptop Windows
+
+- Candidate 0.2 installed on the second physical computer.
+- Laptop synchronized to height 131 with one peer, mining initially off.
+- Operator started test mining and reported one block found at height 132.
+- Laptop wallet reported immature reward 1046.13177455 RTNC.
+- Laptop and Ubuntu coordinator matched at height 132:
+  tip 63a301d2847583aa5e324a9561de9b4adc502263bd9c507f9f9c44c66336fc57
+  UTXO hash 2247963103e16b0756b9567265757a079b9c7fc73961a54d86551ea73e1476cd
+  supply 138089.47336445 RTNC; 134 UTXOs.
+- Both returned true from verifychain 4 0.
+
+Result: PASS for observed second-computer installed mining,
+wallet reward recognition, and coordinator acceptance.
+Outside-account access and sustained multi-miner operation remain unqualified.
