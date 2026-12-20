@@ -1,0 +1,80 @@
+{
+  "status": "PASS",
+  "git_head": "6582eb326fd2e918ea371144f082686c6721427f",
+  "git_status": "",
+  "workdir": "/tmp/rtnc-daemon-monetary-3a6hrbbq",
+  "checks": [
+    {
+      "name": "fresh mining",
+      "height": 3,
+      "tip": "55c35c39a72f2fd744095baaf218fc7f69bf6808afeb055988409e8dc842dff0",
+      "supply_atomic": 313839889273,
+      "miner_outputs": 3,
+      "utxo_hash": "11c0655b8e6bd0dd15155379c84d914d3f781677bb6adbe05b047a3bd632a37a"
+    },
+    {
+      "name": "normal restart",
+      "height": 3,
+      "tip": "55c35c39a72f2fd744095baaf218fc7f69bf6808afeb055988409e8dc842dff0",
+      "supply_atomic": 313839889273,
+      "miner_outputs": 3,
+      "utxo_hash": "11c0655b8e6bd0dd15155379c84d914d3f781677bb6adbe05b047a3bd632a37a"
+    },
+    {
+      "name": "mining after restart",
+      "height": 5,
+      "tip": "67e310788b0124df63bf6fc9d9beeb98cc6d751ebb26d2675f40ec82c6210738",
+      "supply_atomic": 523066477546,
+      "miner_outputs": 5,
+      "utxo_hash": "7cc3323b58765cce817c384d44e09835d5675d9f76b1e39fec65b6fc7b2c522f"
+    },
+    {
+      "name": "wrong-mode refusal",
+      "passed": true
+    },
+    {
+      "name": "history after mode refusal",
+      "height": 5,
+      "tip": "67e310788b0124df63bf6fc9d9beeb98cc6d751ebb26d2675f40ec82c6210738",
+      "supply_atomic": 523066477546,
+      "miner_outputs": 5,
+      "utxo_hash": "7cc3323b58765cce817c384d44e09835d5675d9f76b1e39fec65b6fc7b2c522f"
+    },
+    {
+      "name": "chainstate reindex",
+      "height": 5,
+      "tip": "67e310788b0124df63bf6fc9d9beeb98cc6d751ebb26d2675f40ec82c6210738",
+      "supply_atomic": 523066477546,
+      "miner_outputs": 5,
+      "utxo_hash": "7cc3323b58765cce817c384d44e09835d5675d9f76b1e39fec65b6fc7b2c522f"
+    },
+    {
+      "name": "full reindex",
+      "height": 5,
+      "tip": "67e310788b0124df63bf6fc9d9beeb98cc6d751ebb26d2675f40ec82c6210738",
+      "supply_atomic": 523066477546,
+      "miner_outputs": 5,
+      "utxo_hash": "7cc3323b58765cce817c384d44e09835d5675d9f76b1e39fec65b6fc7b2c522f"
+    },
+    {
+      "name": "partial-write crash hook",
+      "passed": true
+    },
+    {
+      "name": "crash replay recovery",
+      "height": 21,
+      "tip": "3a65c4354cb934c0200412782bda3d2aba23b09a20da4339db1c3d8882ac523d",
+      "supply_atomic": 2196879051949,
+      "miner_outputs": 21,
+      "utxo_hash": "070d1d16d2b58a3623eac8e24c361acbf0e8f4e19c7c88961d34d3ca8532c1d7"
+    },
+    {
+      "name": "replay and roll-forward log evidence",
+      "passed": true
+    }
+  ],
+  "final_height": 21,
+  "final_tip": "3a65c4354cb934c0200412782bda3d2aba23b09a20da4339db1c3d8882ac523d",
+  "final_supply_atomic": 2196879051949,
+  "finished_utc": "2026-12-20T02:49:52.678493+00:00"
+}
