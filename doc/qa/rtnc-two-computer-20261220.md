@@ -79,3 +79,19 @@ Matching final state:
 
 Result: PASS for wallet transaction relay and confirmation both ways,
 and matching post-transaction chain state.
+
+## Supply reference and wallet backup restoration
+
+- Height-119 observed supply, 124489.75958147 RTNC, matched the
+  frozen issuance reference exactly.
+- Laptop test wallet backed up using backupwallet.
+- Backup restored under a separate test wallet name.
+- Original and restored wallets matched at height 119:
+  trusted 4.99998590 RTNC; pending zero; immature 1046.13190762 RTNC.
+- Restored history recognized the 10 RTNC receipt at height 118
+  with two confirmations and the 5 RTNC payment at height 119
+  with one confirmation and a 0.00001410 RTNC fee.
+
+Result: PASS for local backup restoration of balances and recorded
+transaction history. Spending from the restored wallet was not tested.
+No wallet backup or private keys are included in this report.
