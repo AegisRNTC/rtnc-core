@@ -48,3 +48,23 @@ Result: PASS for initial synchronization and block exchange both ways.
 This qualifies the observed Windows–Linux scenarios, not Windows
 networking across separate physical computers or sustained operation.
 Windows wallet, GUI and simplified installer checks remain outstanding.
+
+## Private-test launcher and installer candidate 0.1
+
+- Launcher compiled successfully using the Windows Framework C# compiler.
+- Launcher started its dedicated node and synchronized to height 121.
+- Stop and Start controls worked.
+- Diagnostics export reported height 121 and one connected peer.
+- Closing the launcher stopped its node: no RPC listener remained on
+  port 19473, and the node log ended with Shutdown done.
+- Corrected NSIS installer built with warnings treated as errors.
+- Installation and Start-menu launch worked; installed executable
+  location was verified under LocalAppData/Programs.
+- Installed launcher connected at height 121 with one peer.
+- Uninstall removed the installed launcher and preserved test data.
+- All 24 data-file hashes matched before and after uninstall.
+- Reinstall reused preserved data and connected at height 121.
+
+Result: PASS for these manually observed launcher and installer scenarios.
+Independent participant setup, fresh-machine prerequisites, failure paths,
+and sustained operation remain unqualified. Mining is not included.
