@@ -40,3 +40,18 @@ discovery, final mining rules, or production readiness.
 - Matching UTXO hash: daa28b64d148813cb648f8d6b2afb64c0c59f29c70b3264dd35e06e62795599e
 
 Result: PASS for orderly outage and catch-up in both directions.
+
+## Temporary network interruption without daemon restart
+
+- Laptop Tailscale connection was stopped at height 14.
+- Laptop RTNC daemon remained running as PID 8432.
+- Desktop mined two blocks to height 16 while laptop remained at 14.
+- After Tailscale was restored, laptop caught up without daemon restart.
+- Both nodes returned true from verifychain 4 0 at height 16.
+- Both reported 16 UTXOs and 16738.12647614 RTNC.
+- Matching tip: 0fbd0b3018021a96d3a7fea20b75cddcb8fc20e41e96b20202a96ea77c6c3450
+- Matching UTXO hash: 265a4999d28a4f62b1f0bcb6c70c4caefb5768d1c1eee05ed2640832289a84ce
+
+Result: PASS for temporary network interruption and subsequent catch-up.
+Peer count initially remained 1 during interruption; disconnect detection
+and reconnection timings were not measured.
