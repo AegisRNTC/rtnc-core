@@ -156,3 +156,21 @@ No competing branch was demonstrated; sustained operation remains unqualified.
 
 Result: PASS for this capped-target boundary and laptop acceptance.
 This does not demonstrate increasing difficulty or qualify production timing.
+
+## Longer concurrent-mining run and reward maturity
+
+- Desktop and laptop miners ran from chain height 144 to 240.
+- Operator stopped both miners.
+- Session counters reported desktop 56, laptop 52; these include earlier runs.
+- Both Windows miners and Ubuntu coordinator matched at height 240:
+  tip 614fd4fd4d7c36df52ad037b51ed778eee17a4defe55b7321aa17e9b324bc634
+  UTXO hash feba8c36cdbe2866b212e4e694affd8dce2c586b06a4ccac7d74d21801844e4f
+  supply 251071.65115038 RTNC; 242 UTXOs.
+- All three returned true from verifychain 4 0.
+- Coordinator reported only the active chain tip.
+- Desktop wallet: trusted 14645.84503589; immature 53352.69387131 RTNC.
+- Laptop wallet: trusted 4184.52698839; immature 50214.29838293 RTNC.
+
+Result: PASS for observed agreement after this 96-block concurrent run
+and recognition of matured mining rewards in both wallets.
+Elapsed run duration was not measured. This is not multi-day qualification.
