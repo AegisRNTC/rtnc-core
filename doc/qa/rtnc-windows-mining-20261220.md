@@ -32,3 +32,20 @@ This is regtest generation, not the final RTNC mining algorithm.
 
 Result: PASS for observed pause on zero peers and automatic mining resume.
 This used local P2P disable/enable, not a physical internet outage.
+
+## Restart persistence and automatic backup restoration
+
+- Candidate 0.2 restarted and reconnected at height 124 with one peer.
+- Test mining remained off after restart.
+- Mining wallet was not automatically loaded; explicit loadwallet succeeded.
+- Original wallet retained 2092.26370467 RTNC in immature rewards.
+- Original payout address remained wallet-owned.
+- Automatic backup restored under rtnc-mining-restore-check.
+- Restored wallet recognized the original payout address as owned.
+- Restored wallet recovered 2092.26370467 RTNC in immature rewards
+  at height 124, matching the original wallet.
+- Restored duplicate wallet unloaded successfully afterward.
+
+Result: PASS for observed restart persistence, mining-off default,
+and recovery of later mining rewards from the automatic backup.
+Spending from the restored wallet remains untested.
